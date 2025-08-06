@@ -9,7 +9,6 @@ namespace
 {
 constexpr auto* pathsToScanKey = "PluginBrowser/pathsToScan";
 
-
 void addClapsFromDirectory(std::filesystem::path& path, std::vector<std::filesystem::path>& claps)
 {
     try
@@ -42,7 +41,7 @@ std::vector<std::filesystem::path> getInstalledClapPlugins(const QString& userPa
     std::vector<std::filesystem::path> claps;
 
     const char* home = std::getenv("HOME");
-    auto path = std::filesystem::path{home}/"Library/Audio/Plug-Ins/CLAP";
+    auto path = std::filesystem::path{home} / "Library/Audio/Plug-Ins/CLAP";
     addClapsFromDirectory(path, claps);
 
     path = std::filesystem::path{"/Library/Audio/Plug-Ins/CLAP"};
@@ -61,14 +60,17 @@ QString validatePathsToScan(const QString& paths)
 {
     auto pathsList = paths.split(';');
 
-    const auto newBegin = std::ranges::remove_if(pathsList, [](const QString& path)
-    {
-        const auto exists = std::filesystem::exists(path.toStdString());
-        if (!exists)
-            qWarning() << "Cannot scan '" << path << "': path doesn't exist";
+    const auto newBegin = std::ranges::remove_if(pathsList,
+                                                 [](const QString& path)
+                                                 {
+                                                     const auto exists = std::filesystem::exists(path.toStdString());
+                                                     if (!exists)
+                                                         qWarning()
+                                                             << "Cannot scan '" << path << "': path doesn't exist";
 
-        return !exists;
-    }).begin();
+                                                     return !exists;
+                                                 })
+                              .begin();
 
     const auto constNewEnd = static_cast<QList<QString>::const_iterator>(newBegin);
     pathsList.erase(constNewEnd, pathsList.cend());
@@ -77,7 +79,7 @@ QString validatePathsToScan(const QString& paths)
 }
 
 PluginInfo pluginInfoFromDescriptor(const std::filesystem::path& path, int index,
-    const clap_plugin_descriptor& descriptor)
+                                    const clap_plugin_descriptor& descriptor)
 {
     PluginInfo info;
     info.setPath(path.c_str());
@@ -108,9 +110,17 @@ PluginInfo pluginInfoFromDescriptor(const std::filesystem::path& path, int index
     return info;
 }
 
+std::unique_ptr<PluginManager> inst;
 
+} // namespace
+
+
+PluginManager* PluginManager::instance()
+{
+    static PluginManager inst;
+
+    return &inst;
 }
-
 
 PluginManager::PluginManager()
     : QObject{nullptr}
@@ -126,6 +136,7 @@ PluginManager::~PluginManager()
 
 bool PluginManager::load(PluginHost& caller, const QString& path, const uint32_t pluginIndex)
 {
+    qDebug() << "PluginManager::load:" << path;
     unload(caller);
 
     caller.m_pluginPath = path.startsWith("file://")? path.mid(7) : path;
@@ -180,6 +191,9 @@ void PluginManager::unload(PluginHost& pluginHost, [[maybe_unused]] const bool f
 {
     if (!pluginHost.m_plugin)
         return;
+
+    if (!pluginHost.name().isEmpty())
+        qDebug() << "PluginManager::unload:" << pluginHost.name();
 
     if (pluginHost.m_status >= ocp::Status::OnHold)
         pluginHost.deactivate();

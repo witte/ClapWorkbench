@@ -12,6 +12,8 @@ Rectangle
 
     anchors.fill: parent
 
+    focus: true
+
     color: "#e7e6e1"
 
     MouseArea
@@ -27,27 +29,6 @@ Rectangle
         }
     }
 
-    Item
-    {
-        id: rect
-
-        anchors
-        {
-            left: parent.left
-            top: topBar.bottom
-            right: channelStrip.left
-            bottom: parent.bottom
-            margins: 6
-        }
-
-        Loader
-        {
-            id: mainPluginWindowComponentLoader
-
-            anchors.centerIn: parent
-        }
-    }
-
     TopBar
     {
         id: topBar
@@ -56,14 +37,93 @@ Rectangle
         anchors.right: parent.right
     }
 
-    ChannelStrip
+    // ChannelStrip
+    // {
+    //     id: channelStrip
+    //
+    //     anchors.top: topBar.bottom
+    //     anchors.left: parent.left
+    //     anchors.bottom: parent.bottom
+    // }
+    //
+    // ChannelStrip
+    // {
+    //     id: channelStrip3
+    //
+    //     anchors.top: topBar.bottom
+    //     anchors.left: channelStrip.right
+    //     anchors.bottom: parent.bottom
+    // }
+
+    // Item
+    // {
+    //     id: rect
+    //
+    //     anchors
+    //     {
+    //         left: parent.left
+    //         top: topBar.bottom
+    //         right: channelStrip2.left
+    //         bottom: parent.bottom
+    //         margins: 6
+    //     }
+    //
+    //     Loader
+    //     {
+    //         id: mainPluginWindowComponentLoader
+    //
+    //         anchors.centerIn: parent
+    //     }
+    // }
+
+    ListView
     {
-        id: channelStrip
+        id: channels
 
         anchors.top: topBar.bottom
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        width: 178
+
+        model: audioEngine.channelStrips
+
+        orientation: ListView.Horizontal
+        layoutDirection: Qt.RightToLeft
+
+        delegate: ChannelStripGUI
+        {
+            channelStrip: modelData
+        }
+
+        footer: Item
+        {
+            width: 32
+            height: channels.height
+
+            O.LightButton
+            {
+                anchors.verticalCenter: parent.verticalCenter
+
+                font.pointSize: 22
+                textVerticalOffset: -2
+
+                text: "+"
+
+                onClicked: audioEngine.addNewChannelStrip()
+            }
+        }
+    }
+
+    Keys.onPressed: (event) =>
+    {
+        audioEngine.key(event.key, true)
+        event.accepted = true
+    }
+
+    Keys.onReleased: (event) =>
+    {
+        audioEngine.key(event.key, false)
+        event.accepted = true
     }
 
     Connections
@@ -74,11 +134,11 @@ Rectangle
         {
             if (!app.mainWindowPlugin)
             {
-                mainPluginWindowComponentLoader.sourceComponent = undefined
+                // mainPluginWindowComponentLoader.sourceComponent = undefined
                 return
             }
 
-            mainPluginWindowComponentLoader.setSource("Components/MainWindowPluginGUI.qml", { "plugin": app.mainWindowPlugin })
+            // mainPluginWindowComponentLoader.setSource("Components/MainWindowPluginGUI.qml", { "plugin": app.mainWindowPlugin })
         }
     }
 
@@ -89,7 +149,6 @@ Rectangle
         nameFilters: ["Session files (*.js)"]
         fileMode: FileDialog.OpenFile
 
-        onRejected: app.setAllFloatingWindowsVisibility(true)
         onAccepted: app.loadSession(selectedFile)
     }
 
@@ -101,7 +160,6 @@ Rectangle
         fileMode: FileDialog.SaveFile
         defaultSuffix: "js"
 
-        onRejected: app.setAllFloatingWindowsVisibility(true)
         onAccepted: app.saveSession(selectedFile)
     }
 

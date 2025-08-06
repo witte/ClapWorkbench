@@ -53,6 +53,9 @@ class PluginHost : public QObject, public BaseHost
     PluginHost(const PluginHost&) = delete;
     PluginHost(const PluginHost&&) = delete;
 
+    clap_process m_process{};
+    clap::helpers::EventList m_evIn;
+    clap::helpers::EventList m_evOut;
 
     [[nodiscard]] ocp::Status status() const noexcept { return m_status; }
 
@@ -95,7 +98,7 @@ class PluginHost : public QObject, public BaseHost
 
     void processNoteOn(int sampleOffset, int channel, int key, int velocity);
     void processNoteOff(int sampleOffset, int channel, int key, int velocity);
-    void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data);
+    void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data, bool toOut = false);
     void process();
 
     [[nodiscard]] bool threadCheckIsMainThread() const noexcept override;
@@ -134,6 +137,8 @@ class PluginHost : public QObject, public BaseHost
   private:
     friend class PluginManager;
 
+    int32_t m_sampleRate = 48000;
+    double m_sampleStep = 0.0;
     uint32_t m_index = 0;
     QString m_name;
     QString m_pluginPath;
@@ -153,10 +158,16 @@ class PluginHost : public QObject, public BaseHost
 
     clap_audio_buffer m_audioIn = {};
     clap_audio_buffer m_audioOut = {};
-    clap::helpers::EventList m_evIn;
-    clap::helpers::EventList m_evOut;
     int32_t m_blockSize = 0;
-    clap_process m_process{};
+
+    // double m_bpm = 120.0;
+    double samplesPerBeat = 60.0 / 120.0;
+
+    uint64_t current_sample = 0;
+    // uint64_t bpmAdjustmentSample = 0;
+    // uint64_t bpmAdjustmentBeat = 0;
+    double song_pos_beats = 0.0;
+
 
 
     void requestRestart() noexcept override {};

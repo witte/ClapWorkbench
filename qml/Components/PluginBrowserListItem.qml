@@ -63,7 +63,7 @@ MouseArea
 
     onClicked:
     {
-        app.load(control.plugin, modelData.path, modelData.index)
+        control.channelStrip.load(control.plugin, modelData.path, modelData.index)
 
         if (Window.window)
         {

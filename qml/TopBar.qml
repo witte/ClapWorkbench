@@ -63,5 +63,47 @@ WindowContainer {
                 onClicked: audioEngine.isRunning = !audioEngine.isRunning
             }
         }
+
+        O.Fader
+        {
+            id: faderBpm
+
+            // anchors.top: parent.top
+            anchors.right: faderOutputVolume.left
+            // anchors.bottom: parent.bottom
+            // anchors.margins: 4
+
+            width: 162
+            height: control.height
+
+            from: 40.0
+            to: 240.0
+
+            value: audioEngine.bpm
+            onPositionChanged: audioEngine.bpm = value
+
+            orientation: Qt.Horizontal
+        }
+
+        O.Fader
+        {
+            id: faderOutputVolume
+
+            // anchors.top: parent.top
+            anchors.right: parent.right
+            // anchors.bottom: parent.bottom
+            // anchors.margins: 4
+
+            width: 62
+            height: control.height
+
+            from: 0.0
+            to: 2.0
+
+            value: audioEngine.outputVolume
+            onPositionChanged: audioEngine.outputVolume = value
+
+            orientation: Qt.Horizontal
+        }
     }
 }

@@ -163,13 +163,11 @@ void PluginHost::setPorts(const int numInputs, float** inputs, const int numOutp
 {
     m_audioIn.channel_count = numInputs;
     m_audioIn.data32 = inputs;
-    m_audioIn.data64 = nullptr;
     m_audioIn.constant_mask = 0;
     m_audioIn.latency = 0;
 
     m_audioOut.channel_count = numOutputs;
     m_audioOut.data32 = outputs;
-    m_audioOut.data64 = nullptr;
     m_audioOut.constant_mask = 0;
     m_audioOut.latency = 0;
 }
@@ -187,6 +185,8 @@ void PluginHost::activate(const int32_t sample_rate, const int32_t blockSize)
         return;
     }
 
+    m_sampleRate = sample_rate;
+    m_sampleStep = 1.0 / m_sampleRate;
     m_blockSize = blockSize;
     m_status = ocp::Status::Starting;
 }
@@ -282,7 +282,7 @@ void PluginHost::processNoteOff(const int sampleOffset, const int channel, const
     m_evIn.push(&ev.header);
 }
 
-void PluginHost::processNoteRawMidi(const int sampleOffset, const std::vector<unsigned char>& data)
+void PluginHost::processNoteRawMidi(const int sampleOffset, const std::vector<unsigned char>& data, const bool toOut)
 {
     clap_event_midi ev{};
     ev.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
@@ -295,7 +295,10 @@ void PluginHost::processNoteRawMidi(const int sampleOffset, const std::vector<un
     ev.data[1] = data[1];
     ev.data[2] = data[2];
 
-    m_evIn.push(&ev.header);
+    if (toOut)
+        m_evIn.push(&ev.header);
+    else
+        m_evOut.push(&ev.header);
 }
 
 void PluginHost::process()
@@ -309,9 +312,36 @@ void PluginHost::process()
         startProcessing();
 
     else if (status != ocp::Status::Running || m_isByPassed)
+    {
+        m_evIn.clear();
         return;
+    }
 
-    m_process.transport = nullptr;
+    clap_event_transport transport_event = {};
+    transport_event.header.size = sizeof(clap_event_transport);
+    transport_event.header.time = 0;
+    transport_event.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+    transport_event.header.type = CLAP_EVENT_TRANSPORT;
+    transport_event.header.flags = 0;
+
+    transport_event.flags = CLAP_TRANSPORT_HAS_TEMPO |
+                            CLAP_TRANSPORT_HAS_BEATS_TIMELINE |
+                            CLAP_TRANSPORT_IS_PLAYING;
+
+    samplesPerBeat = m_sampleRate * (60.0 / AudioEngine::instance()->bpm());
+
+    const double somethingElse = m_blockSize / samplesPerBeat;
+    song_pos_beats += somethingElse;
+    m_process.frames_count = m_blockSize;
+    current_sample += m_blockSize;
+
+    transport_event.song_pos_beats = static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * song_pos_beats));
+    transport_event.song_pos_seconds = current_sample / m_sampleRate;
+
+    transport_event.tempo = AudioEngine::instance()->bpm();
+    transport_event.tempo_inc = 0.0;
+
+    m_process.transport = &transport_event;
 
     m_process.in_events = m_evIn.clapInputEvents();
     m_process.out_events = m_evOut.clapOutputEvents();
@@ -322,8 +352,6 @@ void PluginHost::process()
     m_process.audio_outputs_count = 1;
 
     m_evOut.clear();
-
-    m_process.frames_count = m_blockSize;
 
     const auto clapStatus = m_plugin->process(&m_process);
     (void)clapStatus;
@@ -350,12 +378,29 @@ void PluginHost::process()
                 m_parameterModel->setValueFromEngine(ev->param_id, ev->value);
                 break;
             }
+            case CLAP_EVENT_NOTE_ON:
+            {
+                const auto ev = reinterpret_cast<const clap_event_note_t*>(event);
+                qDebug() << "NoteOn" << ev->key << " " << ev->velocity << " " << ev->channel << " " << ev->port_index << " ";
+
+                std::vector<unsigned char> midiMessage;
+
+                unsigned char status = 0x90;     // Note On, channel 1
+                unsigned char note = 60;         // Middle C (MIDI note number)
+                unsigned char velocity = 100;    // Velocity (0-127)
+
+                midiMessage.push_back(status);
+                midiMessage.push_back(note);
+                midiMessage.push_back(velocity);
+
+                processNoteRawMidi(0, midiMessage, true);
+            }
             default:
                 break;
         }
     }
 
-    m_evOut.clear();
+    // m_evOut.clear();
     m_evIn.clear();
 }
 

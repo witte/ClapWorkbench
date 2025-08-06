@@ -19,7 +19,7 @@ class PluginManager final : public QObject
 
 
   public:
-    PluginManager();
+    static PluginManager* instance();
     ~PluginManager() override;
     PluginManager(PluginManager&) = delete;
     PluginManager(PluginManager&&) = delete;
@@ -48,6 +48,7 @@ class PluginManager final : public QObject
 
 
   private:
+    PluginManager();
     std::unique_ptr<QSettings> m_settings;
     QString m_pathsToScan;
     QList<PluginInfo> m_availablePluginsList;

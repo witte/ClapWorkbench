@@ -9,6 +9,7 @@ Rectangle
 {
     id: control
 
+    property QtObject channelStrip
     property QtObject plugin
 
     property int targetHeight: pluginsList.y + pluginsList.contentHeight + bottomBar.height

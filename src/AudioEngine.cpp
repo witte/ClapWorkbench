@@ -1,11 +1,14 @@
 #include "AudioEngine.h"
-#include <rtaudio/RtAudio.h>
-#include <rtmidi/RtMidi.h>
-#include <QUndoStack>
 #include <QAction>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQuickView>
 #include <QTimer>
-
+#include <QUndoStack>
+#include <rtaudio/RtAudio.h>
+#include <rtmidi/RtMidi.h>
 
 AudioEngine* inst_ = nullptr;
 
@@ -14,9 +17,7 @@ AudioEngine* AudioEngine::instance()
     return inst_;
 }
 
-AudioEngine::AudioEngine(QObject* parent)
-    : QObject{parent}
-    , m_pluginManager{std::make_unique<PluginManager>()}
+AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
 {
     inst_ = this;
 
@@ -34,27 +35,12 @@ AudioEngine::AudioEngine(QObject* parent)
             m_audio->closeStream();
         }
 
-        for (auto* plugin: m_plugins)
-            plugin->deactivate();
+        for (auto* channelStrip : m_channelStrips)
+            channelStrip->deactivate();
 
         m_audio.reset();
 
-
         emit isRunningChanged();
-    });
-
-    connect(&m_pluginWatcher, &RecursiveFileSystemWatcher::directoryChanged, &m_pluginWatcher, [this](const QString& path)
-    {
-        qDebug() << "directoryChanged:" << path;
-        for (auto* plugin : m_plugins)
-        {
-            if (!path.startsWith(plugin->path()))
-                continue;
-
-            qDebug() << "reloading:" << plugin->path();
-            m_pluginManager->unload(*plugin, true);
-            load(plugin, plugin->path(), static_cast<int>(plugin->index()));
-        }
     });
 
     m_undoStack = new QUndoStack(this);
@@ -79,7 +65,7 @@ AudioEngine::~AudioEngine()
 
 PluginManager* AudioEngine::pluginManager() const
 {
-    return m_pluginManager.get();
+    return PluginManager::instance();
 }
 
 void AudioEngine::stop()
@@ -90,18 +76,61 @@ void AudioEngine::stop()
     m_status = ocp::Status::StopRequested;
 }
 
-QList<PluginHost*> AudioEngine::plugins()
+void AudioEngine::loadSession(const QString& path)
 {
-    return m_plugins;
+    clearPluginsList();
+
+    if (path.isEmpty())
+        return;
+
+    QFile file(path.startsWith("file://")? path.mid(7) : path);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        qWarning() << "Failed to open file for reading:" << path;
+        return;
+    }
+
+    const auto jsonData = file.readAll();
+    const auto jsonDoc = QJsonDocument::fromJson(jsonData);
+
+    for (const auto channels = jsonDoc.array(); const auto& jsChannelRef : channels)
+    {
+        auto jsChannel = jsChannelRef.toObject();
+
+        addNewChannelStrip();
+        const auto& channelStrip = m_channelStrips.back();
+
+        for (const auto plugins = jsChannel["plugins"].toArray(); const auto& jsPluginRef : plugins)
+        {
+            const auto jsPlugin = jsPluginRef.toObject();
+
+            const auto pluginPath = jsPlugin["path"].toString();
+            const auto pluginIndex = jsPlugin["index"].toInt();
+            const auto pluginStateData = jsPlugin["stateData"].toString();
+
+            auto* plugin = new PluginHost;
+            PluginManager::instance()->load(*plugin, pluginPath, pluginIndex);
+            plugin->loadPluginState(pluginStateData);
+
+            channelStrip->nodes.push_back(plugin);
+        }
+
+        emit channelStrip->pluginsChanged();
+    }
+}
+
+QList<ChannelStrip*> AudioEngine::channelStrips() const
+{
+    return m_channelStrips;
 }
 
 void AudioEngine::clearPluginsList()
 {
-    for (const auto* pluginHost : m_plugins)
-        delete pluginHost;
-
-    m_plugins.clear();
-    emit pluginsChanged();
+    for (auto* channelStrip : m_channelStrips)
+    {
+        channelStrip->clearNodes();
+        emit channelStrip->pluginsChanged();
+    }
 }
 
 void AudioEngine::start()
@@ -162,10 +191,10 @@ void AudioEngine::start()
         m_outputBuffer[1][i] = 0.0f;
     }
 
-    for (auto* plugin : m_plugins)
+    for (auto* channelStrip : m_channelStrips)
     {
-        plugin->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
-        plugin->activate(m_sampleRate, static_cast<int>(m_bufferSize));
+        channelStrip->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
+        channelStrip->activate(m_sampleRate, static_cast<int>(m_bufferSize));
     }
 
     m_audio->startStream();
@@ -180,107 +209,50 @@ void AudioEngine::pause()
         m_status = ocp::Status::OnHold;
 }
 
+void AudioEngine::addNewChannelStrip()
+{
+    const auto oldStatus = m_status.load();
+    m_status = ocp::Status::OnHold;
+
+    m_channelStrips.append(new ChannelStrip);
+
+    m_status = oldStatus;
+    emit channelStripsChanged();
+}
+
 void AudioEngine::unload(PluginHost* pluginToUnload)
 {
-    const auto indexOfPluginToRemove = m_plugins.indexOf(pluginToUnload);
-    if (indexOfPluginToRemove < 0)
+    ChannelStrip* channelStripToChange = nullptr;
+    auto indexOfPluginToRemove = -1LL;
+
+    for (auto* channelStrip : m_channelStrips)
+    {
+        channelStripToChange = channelStrip;
+        indexOfPluginToRemove = channelStrip->nodes.indexOf(pluginToUnload);
+
+        if (indexOfPluginToRemove >= 0)
+            break;
+    }
+
+    if (!channelStripToChange || indexOfPluginToRemove < 0)
         return;
+
 
     const auto oldStatus = m_status.load();
     m_status = ocp::Status::OnHold;
 
-    QTimer::singleShot(200, this, [this, indexOfPluginToRemove, oldStatus, pluginToUnload]()
+    channelStripToChange->nodes.remove(indexOfPluginToRemove);
+
+    emit pluginHostRemoved(pluginToUnload);
+    emit channelStripToChange->pluginsChanged();
+
+    m_status = oldStatus;
+
+    QTimer::singleShot(900, this, [this, oldStatus, pluginToUnload]()
     {
-        m_plugins.remove(indexOfPluginToRemove);
-
-        emit pluginHostRemoved(pluginToUnload);
-        emit pluginsChanged();
-
-        QTimer::singleShot(900, this, [this, oldStatus, pluginToUnload]()
-        {
-            m_status = oldStatus;
-
-            m_pluginManager->unload(*pluginToUnload);
-            delete pluginToUnload;
-        });
+        PluginManager::instance()->unload(*pluginToUnload);
+        delete pluginToUnload;
     });
-}
-
-void AudioEngine::reorder(int from, int to)
-{
-    const auto oldStatus = m_status.load();
-
-    auto reorderPlugin = [this, oldStatus, from, to]() -> void
-    {
-        const auto element = m_plugins.takeAt(from);
-        m_plugins.insert(to, element);
-
-        emit pluginsChanged();
-
-        if (oldStatus > ocp::Status::OnHold)
-            start();
-    };
-
-    if (m_status > ocp::Status::OnHold)
-    {
-        connect(this, &AudioEngine::isRunningChanged, this, reorderPlugin, Qt::SingleShotConnection);
-        stop();
-
-        return;
-    }
-
-    reorderPlugin();
-}
-
-void AudioEngine::load(PluginHost* plugin, const QString& path, const int pluginIndex)
-{
-    if (plugin)
-        plugin->setIsByPassed(true);
-
-    PluginHost* pluginToReload = plugin;
-
-    if (pluginToReload == nullptr)
-    {
-        m_plugins.push_back(new PluginHost);
-        pluginToReload = m_plugins.back();
-    }
-
-    m_pluginManager->load(*pluginToReload, path, pluginIndex);
-    m_pluginWatcher.addPath(path);
-
-    if (m_status > ocp::Status::OnHold)
-    {
-        pluginToReload->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
-        pluginToReload->activate(m_sampleRate, static_cast<int>(m_bufferSize));
-    }
-
-    pluginToReload->setIsByPassed(false);
-
-    emit pluginsChanged();
-    emit pluginToReload->nameChanged();
-    emit pluginToReload->hasNativeGUIChanged();
-    emit pluginHostReloaded(pluginToReload);
-}
-
-void AudioEngine::load(QList<std::tuple<QString, int, QString>>&& plugins)
-{
-    clearPluginsList();
-
-    for (const auto&[path, index, stateData] : plugins)
-    {
-        auto* plugin = new PluginHost;
-        m_pluginManager->load(*plugin, path, index);
-
-        plugin->loadPluginState(stateData);
-
-        m_plugins.push_back(plugin);
-        m_pluginWatcher.addPath(path);
-
-        emit plugin->nameChanged();
-        emit plugin->hasNativeGUIChanged();
-    }
-
-    emit pluginsChanged();
 }
 
 bool AudioEngine::isRunning() const
@@ -320,9 +292,44 @@ void AudioEngine::setOutputVolume(const float newOutputVolume)
     emit outputVolumeChanged();
 }
 
-void AudioEngine::undo() const
+double AudioEngine::bpm() const { return m_bpm; }
+
+void AudioEngine::setBpm(const double newBpm)
 {
-    m_undoStack->undo();
+    if (qFuzzyCompare(newBpm, m_bpm))
+        return;
+
+    m_bpm = newBpm;
+
+    emit bpmChanged();
+}
+
+void AudioEngine::undo() const { m_undoStack->undo(); }
+
+void AudioEngine::key(const int key, const bool on)
+{
+    if (on)
+        qDebug() << "AudioEngine::key(" << key << ")";
+
+    // switch (key)
+    // {
+    // case 90:
+    // case 83:
+    // case 88:
+    // case 68:
+    // case 67:
+    // case 86:
+    // case 71:
+    // case 66:
+    // case 72:
+    // case 78:
+    // case 74:
+    // case 77:
+    // case 44:
+    // }
+    //
+    // for (auto* channelStrip : engine->m_channelStrips)
+    //     channelStrip->processNoteRawMidi(sampleOffset, midiBuffer);
 }
 
 int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int frameCount,
@@ -347,8 +354,8 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     if (status == ocp::Status::StopRequested)
     {
-        for (auto* plugin : engine->m_plugins)
-            plugin->stopProcessing();
+        for (auto* channelStrip : engine->m_channelStrips)
+            channelStrip->stopProcessing();
 
         engine->m_status = ocp::Status::Stopping;
         emit engine->stopRequested();
@@ -358,19 +365,10 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     if (status == ocp::Status::Starting)
     {
-        for (auto* plugin : engine->m_plugins)
-        {
-            if (plugin->status() >= ocp::Status::OnHold)
-                plugin->startProcessing();
-        }
+        for (auto* channelStrip : engine->m_channelStrips)
+            channelStrip->startProcessing();
 
         engine->m_status = ocp::Status::Running;
-    }
-
-    for (unsigned int i = 0; i < frameCount; ++i)
-    {
-        engine->m_outputBuffer[0][i] = 0.0f;
-        engine->m_outputBuffer[1][i] = 0.0f;
     }
 
     // Midi
@@ -390,14 +388,27 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
             const int32_t sampleOffset = static_cast<int>(frameCount) - static_cast<int>(deltaSample);
 
-            for (auto* plugin : engine->m_plugins)
-                plugin->processNoteRawMidi(sampleOffset, midiBuffer);
+            for (auto* channelStrip : engine->m_channelStrips)
+                channelStrip->processNoteRawMidi(sampleOffset, midiBuffer);
         }
     }
 
-    for (auto* plugin : engine->m_plugins)
-        plugin->process();
+    for (unsigned int i = 0; i < frameCount; ++i)
+    {
+        engine->m_outputBuffer[0][i] = 0.0f;
+        engine->m_outputBuffer[1][i] = 0.0f;
+    }
 
+    for (auto* channelStrip : engine->m_channelStrips)
+    {
+        channelStrip->process();
+
+        for (unsigned int i = 0; i < frameCount; ++i)
+        {
+            engine->m_outputBuffer[0][i] += channelStrip->m_outputBuffer[0][i];
+            engine->m_outputBuffer[1][i] += channelStrip->m_outputBuffer[1][i];
+        }
+    }
 
     static int warnVolumeError = 1;
     auto outputVolume = engine->m_outputVolume.load();
@@ -407,6 +418,7 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         --warnVolumeError;
 
         if (engine->m_outputBuffer[0][i] > 1.0f || engine->m_outputBuffer[1][i] > 1.0f)
+            //  || engine->m_outputBufferD[0][i] > 1.0f || engine->m_outputBufferD[1][i] > 1.0f)
         {
             if (warnVolumeError <= 0)
             {
@@ -420,6 +432,10 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
         out[2 * i]     = engine->m_outputBuffer[0][i] * outputVolume;
         out[2 * i + 1] = engine->m_outputBuffer[1][i] * outputVolume;
+
+        // TODO
+        // out[2 * i]     = engine->m_outputBuffer[0][i] * outputVolume;
+        // out[2 * i + 1] = engine->m_outputBuffer[1][i] * outputVolume;
     }
 
     return 0;

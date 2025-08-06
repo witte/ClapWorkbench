@@ -43,9 +43,9 @@ class App final : public QGuiApplication
     void saveSession(const QString& path);
     void loadSession(const QString& path);
 
-    void openPluginBrowserWindow(PluginHost* pluginHostToLoadInto = nullptr);
+    void openPluginBrowserWindow(ChannelStrip* channelStrip, PluginHost* pluginHostToLoadInto = nullptr);
 
-    void load(PluginHost* plugin, const QString& path, int pluginIndex);
+    // void load(PluginHost* plugin, const QString& path, int pluginIndex);
 
     void setAllFloatingWindowsVisibility(bool visible);
 

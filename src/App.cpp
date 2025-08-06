@@ -113,12 +113,6 @@ App::~App()
     settings.setValue("mainWindow/geometry", geomm);
     settings.setValue("audioEngine/isRunning", m_audioEngine.isRunning());
     settings.setValue("lastLoadedSession", m_currentSessionPath);
-
-    uint32_t mainWindowPluginIndex = 0;
-    if (!m_audioEngine.plugins().empty())
-        mainWindowPluginIndex = m_audioEngine.plugins()[0]->index();
-
-    settings.setValue("audioEngine/pluginIndex", mainWindowPluginIndex);
 }
 
 PluginHost* App::mainWindowPlugin() const
@@ -151,7 +145,7 @@ bool App::isNewSession() const
 void App::newSession()
 {
     setMainWindowPlugin(nullptr);
-    m_audioEngine.load({});
+    m_audioEngine.loadSession("");
 
     m_currentSessionPath = "";
     m_mainView.setTitle("Clap Workbench - new session");
@@ -164,26 +158,35 @@ void App::saveSession()
 
 void App::saveSession(const QString& path)
 {
-    QJsonArray pluginStatesArray;
+    QJsonArray channelStripsArray;
 
-    for (const auto* pluginHost : m_audioEngine.plugins())
+    for (const auto* channel : m_audioEngine.channelStrips())
     {
-        if (!pluginHost)
-            continue;
+        QJsonObject channelObject;
 
-        QFile tempFile;
-        QBuffer buffer(&tempFile);
-        buffer.open(QIODevice::WriteOnly);
+        QJsonArray pluginStatesArray;
+        for (const auto* pluginHost : channel->plugins())
+        {
+            if (!pluginHost)
+                continue;
 
-        QJsonObject pluginStateJson;
-        pluginStateJson["path"] = pluginHost->path();
-        pluginStateJson["index"] = static_cast<int>(pluginHost->index());
-        pluginStateJson["name"] = pluginHost->name();
-        pluginStateJson["stateData"] = pluginHost->getState();
-        pluginStatesArray.append(pluginStateJson);
+            QJsonObject pluginStateJson;
+            pluginStateJson["path"] = pluginHost->path();
+            pluginStateJson["index"] = static_cast<int>(pluginHost->index());
+            pluginStateJson["name"] = pluginHost->name();
+            pluginStateJson["stateData"] = pluginHost->getState();
+            pluginStatesArray.append(pluginStateJson);
+        }
+
+        channelObject["index"] = 0;
+        channelObject["name"] = "lala";
+        channelObject["plugins"] = pluginStatesArray;
+
+        channelStripsArray.append(channelObject);
     }
 
-    const QJsonDocument jsonDoc(pluginStatesArray);
+
+    const QJsonDocument jsonDoc(channelStripsArray);
     QFile file(path.startsWith("file://")? path.mid(7) : path);
     if (!file.open(QIODevice::WriteOnly))
     {
@@ -199,47 +202,21 @@ void App::saveSession(const QString& path)
 
 void App::loadSession(const QString& path)
 {
-    QFile file(path.startsWith("file://")? path.mid(7) : path);
-    if (!file.open(QIODevice::ReadOnly))
-    {
-        qWarning() << "Failed to open file for reading:" << path;
-        return;
-    }
-
-    const QByteArray jsonData = file.readAll();
-    const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData);
-    const QJsonArray pluginStatesArray = jsonDoc.array();
-
-    QList<std::tuple<QString, int, QString>> sessionPlugins;
-
-    for (const auto& value : pluginStatesArray)
-    {
-        QJsonObject pluginStateJson = value.toObject();
-
-        sessionPlugins.push_back(
-        {
-            pluginStateJson["path"].toString(),
-            pluginStateJson["index"].toInt(),
-            pluginStateJson["stateData"].toString()
-        });
-    }
-
-    setMainWindowPlugin(nullptr);
-    m_audioEngine.load(std::move(sessionPlugins));
-
-    if (!m_audioEngine.plugins().isEmpty())
-        setMainWindowPlugin(m_audioEngine.plugins().first());
+    m_audioEngine.loadSession(path);
 
     m_currentSessionPath = path;
     m_mainView.setTitle(getViewTitleFromSessionName(m_currentSessionPath));
 }
 
-void App::openPluginBrowserWindow(PluginHost* pluginHostToLoadInto)
+void App::openPluginBrowserWindow(ChannelStrip* channelStrip, PluginHost* pluginHostToLoadInto)
 {
     auto* pluginBrowserView = new QQuickView(&m_qmlEngine, nullptr);
     pluginBrowserView->setColor(Qt::transparent);
     pluginBrowserView->setFlags(pluginBrowserView->flags() | Qt::FramelessWindowHint | Qt::Window | Qt::WindowStaysOnTopHint);
-    pluginBrowserView->setInitialProperties({{"plugin", QVariant::fromValue(pluginHostToLoadInto)}});
+    pluginBrowserView->setInitialProperties({
+        { "channelStrip", QVariant::fromValue(channelStrip) },
+        { "plugin", QVariant::fromValue(pluginHostToLoadInto) }
+    });
     pluginBrowserView->loadFromModule("ClapWorkbench", "PluginBrowserWindow");
     pluginBrowserView->show();
 
@@ -247,17 +224,20 @@ void App::openPluginBrowserWindow(PluginHost* pluginHostToLoadInto)
     {
         pluginBrowserView->deleteLater();
     });
-}
 
-void App::load(PluginHost* plugin, const QString& path, int pluginIndex)
-{
-    m_audioEngine.load(plugin, path, pluginIndex);
+    connect(this, &QGuiApplication::focusWindowChanged, this, [pluginBrowserView](QWindow* newFocusWindow)
+    {
+        if (newFocusWindow == pluginBrowserView)
+            return;
+
+        pluginBrowserView->close();
+    }, Qt::SingleShotConnection);
 }
 
 void App::setAllFloatingWindowsVisibility(const bool visible)
 {
-    for (const auto& plugin : m_audioEngine.plugins())
-    {
-        plugin->setIsFloatingWindowVisible(visible);
-    }
+    // for (const auto& plugin : m_audioEngine.plugins())
+    // {
+    //     plugin->setIsFloatingWindowVisible(visible);
+    // }
 }
