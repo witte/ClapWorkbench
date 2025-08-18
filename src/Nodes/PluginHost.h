@@ -144,8 +144,6 @@ class PluginHost final : public Node, public BaseHost
     int32_t m_blockSize = 0;
 
     double samplesPerBeat = 60.0 / 120.0;
-
-    uint64_t current_sample = 0;
     double song_pos_beats = 0.0;
 
 
@@ -177,8 +175,8 @@ class PluginHost final : public Node, public BaseHost
     // void guiClosed(bool wasDestroyed) noexcept override;
 
     // // clap_host_log
-    // bool implementsLog() const noexcept override { return true; }
-    // void logLog(clap_log_severity severity, const char *message) const noexcept override;
+    bool implementsLog() const noexcept override { return true; }
+    void logLog(clap_log_severity severity, const char *message) const noexcept override;
 
     // // clap_host_params
     // // bool implementsParams() const noexcept override { return true; }

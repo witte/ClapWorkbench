@@ -12,6 +12,7 @@
 #include "Nodes/ChannelStrip.h"
 #include "Nodes/PluginHost.h"
 
+
 AudioEngine* inst_ = nullptr;
 
 AudioEngine* AudioEngine::instance()
@@ -39,8 +40,7 @@ AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
             m_audio->closeStream();
         }
 
-        for (auto* channelStrip : m_channelStrips)
-            channelStrip->deactivate();
+        m_rootNode->deactivate();
 
         m_audio.reset();
 
@@ -99,25 +99,22 @@ void AudioEngine::loadSession(const QString& path)
     const auto jsonData = file.readAll();
     const auto jsonDoc = QJsonDocument::fromJson(jsonData);
 
-    for (const auto channels = jsonDoc.array(); const auto& jsChannelRef : channels)
-    {
-        auto jsChannel = jsChannelRef.toObject();
+    // TODO: check for null, show error popup
+    m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, jsonDoc.object()));
 
-        auto* newChannelStrip = Node::create(nullptr, jsChannel);
-        m_channelStrips.append(newChannelStrip);
-    }
+    connect(m_rootNode, &ChannelStrip::channelsChanged, this, &AudioEngine::channelStripsChanged);
 
+    emit rootNodeChanged();
+    emit m_rootNode->channelsChanged();
     emit channelStripsChanged();
-}
-
-QList<Node*> AudioEngine::channelStrips() const
-{
-    return m_channelStrips;
 }
 
 void AudioEngine::clearPluginsList()
 {
-    for (auto* channelStrip : m_channelStrips)
+    if (!m_rootNode)
+        return;
+
+    for (auto* channelStrip : m_rootNode->m_channels)
     {
         channelStrip->clearNodes();
         emit channelStrip->nodesChanged();
@@ -184,11 +181,8 @@ void AudioEngine::start()
         m_outputBuffer[1][i] = 0.0f;
     }
 
-    for (auto* channelStrip : m_channelStrips)
-    {
-        channelStrip->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
-        channelStrip->activate(m_sampleRate, static_cast<int>(m_bufferSize));
-    }
+    m_rootNode->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
+    m_rootNode->activate(m_sampleRate, static_cast<int>(m_bufferSize));
 
     m_audio->startStream();
 
@@ -217,8 +211,8 @@ void AudioEngine::addNewChannelStrip()
     QJsonObject pluginStateJson;
     pluginStateJson["type"] = "ChannelStrip";
 
-    auto* newChannelStrip = Node::create(nullptr, pluginStateJson);
-    m_channelStrips.append(newChannelStrip);
+    auto* newChannelStrip = Node::create(m_rootNode, pluginStateJson);
+    m_rootNode->m_channels.append(newChannelStrip);
 
     oldStatus.status = curStatusStatus;
     m_status.store(oldStatus);
@@ -337,8 +331,7 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     if (status.status == S::StopRequested)
     {
-        for (auto* channelStrip : engine->m_channelStrips)
-            channelStrip->stopProcessing();
+        engine->m_rootNode->stopProcessing();
 
         status.status = S::Stopping;
         engine->m_status.store(status);
@@ -349,8 +342,7 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     if (status.status == S::Starting)
     {
-        for (auto* channelStrip : engine->m_channelStrips)
-            channelStrip->startProcessing();
+        engine->m_rootNode->startProcessing();
 
         status.status = S::Running;
         engine->m_status.store(status);
@@ -373,24 +365,14 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
             const int32_t sampleOffset = static_cast<int>(frameCount) - static_cast<int>(deltaSample);
 
-            for (auto* channelStrip : engine->m_channelStrips)
-                channelStrip->processNoteRawMidi(sampleOffset, midiBuffer);
+            engine->m_rootNode->processNoteRawMidi(sampleOffset, midiBuffer);
         }
     }
 
     std::memset(engine->m_outputBuffer[0], 0, frameCount * sizeof(float));
     std::memset(engine->m_outputBuffer[1], 0, frameCount * sizeof(float));
 
-    for (auto* node : engine->m_channelStrips)
-    {
-        node->process();
-
-        for (unsigned int i = 0; i < frameCount; ++i)
-        {
-            engine->m_outputBuffer[0][i] += node->buffer[0][i];
-            engine->m_outputBuffer[1][i] += node->buffer[1][i];
-        }
-    }
+    engine->m_rootNode->process();
 
     static int warnVolumeError = 1;
     const auto outputVolume = engine->m_outputVolume.load();
@@ -399,16 +381,18 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
     {
         --warnVolumeError;
 
-        if (engine->m_outputBuffer[0][i] > 1.0f || engine->m_outputBuffer[1][i] > 1.0f)
+        if (engine->m_rootNode->buffer[0][i] > 1.0f || engine->m_rootNode->buffer[1][i] > 1.0f)
         {
             if (warnVolumeError <= 0)
             {
-                qWarning() << "trash at " << i << ": " << engine->m_outputBuffer[0][i] << ", " << engine->m_outputBuffer[1][i];
+                qWarning() << "trash at " << i
+                    << ": " << engine->m_rootNode->buffer[0][i]
+                    << ", " << engine->m_rootNode->buffer[1][i];
                 warnVolumeError = 24000;
             }
 
-            std::memset(engine->m_outputBuffer[0], 0, frameCount * sizeof(float));
-            std::memset(engine->m_outputBuffer[1], 0, frameCount * sizeof(float));
+            std::memset(engine->m_rootNode->buffer[0], 0, frameCount * sizeof(float));
+            std::memset(engine->m_rootNode->buffer[1], 0, frameCount * sizeof(float));
             std::memset(out, 0, frameCount * sizeof(float) * 2);
 
             status.isBypassed = true;
@@ -418,9 +402,11 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
             break;
         }
 
-        out[2 * i]     = engine->m_outputBuffer[0][i] * outputVolume;
-        out[2 * i + 1] = engine->m_outputBuffer[1][i] * outputVolume;
+        out[2 * i]     = engine->m_rootNode->buffer[0][i] * outputVolume;
+        out[2 * i + 1] = engine->m_rootNode->buffer[1][i] * outputVolume;
     }
+
+    engine->currentSample += frameCount;
 
     return 0;
 }

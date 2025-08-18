@@ -1,6 +1,7 @@
 #include "ChannelStrip.h"
+#include <QTimer>
+#include <QJsonArray>
 #include "PluginManager.h"
-#include "QJsonArray"
 
 
 ChannelStrip::ChannelStrip(Node* parent) : Node(parent, Type::ChannelStrip)
@@ -229,14 +230,41 @@ void ChannelStrip::setOutputVolume(const double newOutputVolume)
     emit outputVolumeChanged();
 }
 
-void ChannelStrip::addNode(const QJsonObject& state)
+void ChannelStrip::addNode(const QJsonObject& /*state*/)
 {
 
 }
 
-void ChannelStrip::removeNode(const QJsonObject& state)
+void ChannelStrip::removeNode(Node* nodeToRemove, const QString& placementInfo)
 {
+    if (!nodeToRemove)
+        return;
 
+    if (const auto* parent = nodeToRemove->parent(); !parent || parent != this)
+        return;
+
+    QString pi = placementInfo;
+
+    ++pendingTopologyChanges;
+
+    QTimer::singleShot(700, this, [this, nodeToRemove, pi]()
+    {
+        if (pi == "pluginsList")
+        {
+            m_nodes.removeAll(nodeToRemove);
+            emit nodesChanged();
+        }
+        else
+        {
+            m_channels.removeAll(nodeToRemove);
+            emit channelsChanged();
+        }
+
+        if (nodeToRemove)
+            nodeToRemove->deleteLater();
+
+        --pendingTopologyChanges;
+    });
 }
 
 void ChannelStrip::load(PluginHost* plugin, const QString& path, const int pluginIndex)

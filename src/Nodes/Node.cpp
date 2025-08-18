@@ -40,7 +40,10 @@ Node::Node(Node* parent, const Type type) : QObject(parent), m_type{type}
 {
 }
 
-Node::~Node() = default;
+Node::~Node()
+{
+    qDebug() << "~Node:" << m_name;
+}
 
 Node::Type Node::type() const
 {

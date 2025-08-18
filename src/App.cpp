@@ -14,6 +14,7 @@
 #include "Nodes/ChannelStrip.h"
 #include "Nodes/PluginHost.h"
 #include "Components/PluginQuickView.h"
+#include "NodeGui.h"
 
 
 QString getViewTitleFromSessionName(const QString& filePath)
@@ -113,15 +114,9 @@ void App::saveSession()
 
 void App::saveSession(const QString& path)
 {
-    QJsonArray channelStripsArray;
+    const auto state = m_audioEngine.rootNode()->getState();
 
-    for (const auto* channel : m_audioEngine.channelStrips())
-    {
-        QJsonObject channelObject = channel->getState();
-        channelStripsArray.append(channelObject);
-    }
-
-    const QJsonDocument jsonDoc(channelStripsArray);
+    const QJsonDocument jsonDoc(state);
     QFile file(path.startsWith("file://")? path.mid(7) : path);
     if (!file.open(QIODevice::WriteOnly))
     {
@@ -143,13 +138,13 @@ void App::loadSession(const QString& path)
     m_mainView.setTitle(getViewTitleFromSessionName(m_currentSessionPath));
 }
 
-void App::openPluginBrowserWindow(Node* channelStrip, Node* pluginHostToLoadInto)
+void App::openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto)
 {
     auto* pluginBrowserView = new QQuickView(&m_qmlEngine, nullptr);
     pluginBrowserView->setColor(Qt::transparent);
     pluginBrowserView->setFlags(pluginBrowserView->flags() | Qt::FramelessWindowHint | Qt::Window | Qt::WindowStaysOnTopHint);
     pluginBrowserView->setInitialProperties({
-        { "channelStrip", QVariant::fromValue(channelStrip) },
+        { "channelStrip", QVariant::fromValue(node) },
         { "plugin", QVariant::fromValue(pluginHostToLoadInto) }
     });
     pluginBrowserView->loadFromModule("ClapWorkbench", "PluginBrowserWindow");
@@ -167,4 +162,37 @@ void App::openPluginBrowserWindow(Node* channelStrip, Node* pluginHostToLoadInto
 
         pluginBrowserView->close();
     }, Qt::SingleShotConnection);
+}
+
+bool App::notify(QObject* object, QEvent* event)
+{
+    if (event->type() != QEvent::KeyPress || !NodeGui::hoveredNode)
+        return QGuiApplication::notify(object, event);
+
+    auto* node = NodeGui::hoveredNode->node();
+    if (!node)
+        return QGuiApplication::notify(object, event);
+
+    const auto* keyEvent = dynamic_cast<QKeyEvent*>(event);
+    if (keyEvent->isAutoRepeat())
+        return QGuiApplication::notify(object, event);
+
+    if (keyEvent->key() == Qt::Key_A)
+    {
+        // TODO: set index
+        if (NodeGui::hoveredNode->placementInfo() == "pluginsList")
+            node = dynamic_cast<Node*>(node->parent());
+
+        openPluginBrowserWindow(node, nullptr);
+    }
+    else if (keyEvent->key() == Qt::Key_Q)
+    {
+        auto* parent = dynamic_cast<Node*>(node->parent());
+        if (!parent)
+            return QGuiApplication::notify(object, event);
+
+        parent->removeNode(node, NodeGui::hoveredNode->placementInfo());
+    }
+
+    return QGuiApplication::notify(object, event);
 }

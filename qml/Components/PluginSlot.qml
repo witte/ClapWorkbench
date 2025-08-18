@@ -5,66 +5,37 @@ import ClapWorkbench
 import "." as O
 
 
-MouseArea
+NodeGui
 {
     id: control
 
     property QtObject channelStrip
     property QtObject modelData
+
+    node: modelData
+    placementInfo: "pluginsList"
+
     property int buttonHeight: height + 1
 
     height: 21
 
-    hoverEnabled: true
-
-    onPressed: (event) => { event.accepted = false }
-
-
-    O.Button
-    {
-        id: btnPinToMainWindow
-
-        width: 26
-        height: control.buttonHeight
-
-        roundRight: false
-        enabled: false
-
-        text: "\u2190"
-
-        checked: app.mainWindowPlugin === control.modelData
-    }
-
-    MouseArea
-    {
-        anchors.fill: btnPinToMainWindow
-
-        onPressed: (event) =>
-        {
-            app.mainWindowPlugin = control.modelData
-            event.accepted = false
-        }
-    }
-
     Item
     {
-        property double buttonWidth: width / 4
+        property double buttonWidth: width / (control.node.hasNativeGUI? 5 : 4)
 
         anchors.fill: parent
-        anchors.leftMargin: btnPinToMainWindow.width
+        // anchors.leftMargin: btnPinToMainWindow.width
         anchors.bottomMargin: -1
 
         O.Button
         {
             anchors.fill: parent
 
-            roundLeft: false
-
-            text: control.modelData?.name
+            text: control.node?.name
 
             visible: !control.containsMouse
 
-            opacity: control.modelData?.isByPassed? 0.4 : 1
+            opacity: control.node?.isByPassed? 0.4 : 1
         }
 
         Row
@@ -73,12 +44,30 @@ MouseArea
 
             O.Button
             {
+                id: btnPinToMainWindow
+
+                width: parent.parent.buttonWidth
+                height: control.buttonHeight
+
+                roundRight: false
+                enabled: false
+
+                visible: control.node.hasNativeGUI
+
+                text: "\u2190"
+
+                checked: app.mainWindowPlugin === control.node
+                onPressed: app.mainWindowPlugin = control.node
+            }
+
+            O.Button
+            {
                 id: btnOpenBrowser
 
                 width: parent.parent.buttonWidth
                 height: control.buttonHeight
 
-                roundLeft: false
+                roundLeft: !control.node.hasNativeGUI
                 roundRight: false
 
                 font.pointSize: 23
@@ -86,7 +75,7 @@ MouseArea
 
                 text: "\u2315"
 
-                onClicked: app.openPluginBrowserWindow(control.channelStrip, control.modelData)
+                onClicked: app.openPluginBrowserWindow(control.channelStrip, control.node)
             }
 
             O.Button
@@ -104,14 +93,14 @@ MouseArea
 
                 text: "\ue900"
 
-                checked: control.modelData? control.modelData.isFloatingWindowOpen : false
+                checked: control.node? control.node.isFloatingWindowOpen : false
 
                 onClicked:
                 {
-                    if (control.modelData === null)
+                    if (control.node === null)
                         return
 
-                    control.modelData.isFloatingWindowOpen = true
+                    control.node.isFloatingWindowOpen = true
                 }
             }
 
@@ -126,8 +115,8 @@ MouseArea
                 {
                     // FIXME: this prevents a double deletion of the same pointer, but the check should be done
                     // on the cpp side
-                    const nodeToDelete = control.modelData
-                    control.modelData = null
+                    const nodeToDelete = control.node
+                    control.node = null
                     audioEngine.unload(nodeToDelete)
                 }
 
@@ -145,14 +134,14 @@ MouseArea
                 width: parent.parent.buttonWidth
                 height: control.buttonHeight
 
-                checked: control.modelData? control.modelData.isByPassed : false
+                checked: control.node? control.node.isByPassed : false
 
                 onClicked:
                 {
-                    if (control.modelData === null)
+                    if (control.node === null)
                         return
 
-                    control.modelData.isByPassed = !control.modelData.isByPassed
+                    control.node.isByPassed = !control.node.isByPassed
                 }
 
                 roundLeft: false

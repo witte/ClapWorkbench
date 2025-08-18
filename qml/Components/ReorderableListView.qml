@@ -11,8 +11,19 @@ MouseArea
     property list<QtObject> model
     property Component delegate
     property int draggedItemSpacing: 4
+    property alias node: nodeGui.node
 
     signal itemsReordered(int fromIndex, int toIndex)
+
+    propagateComposedEvents: true
+
+    NodeGui
+    {
+        id: nodeGui
+
+        anchors.fill: parent
+        placementInfo: "pluginsList"
+    }
 
     Column
     {
@@ -55,7 +66,6 @@ MouseArea
             }
         }
     }
-
 
     function adjustHeights()
     {

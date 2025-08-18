@@ -1,8 +1,11 @@
 # Just a very rough list of features I'd like to have, in no particular order:
 
+- right click to add/remove nodes
+- generic way to remove nodes!
+- implement clap log extension
 - QML Repeater doesn't manage delegate lifetimes, we might need a custom recursive ListViewer
--     clap::helpers::EventList m_evIn;
-      clap::helpers::EventList m_evOut;
+- clap::helpers::EventList m_evIn;
+  clap::helpers::EventList m_evOut;
     is wrong, "clap::helpers::EventList" already has in and out event lists
 
 - Node could have its implementation of that "string parameter" thing,

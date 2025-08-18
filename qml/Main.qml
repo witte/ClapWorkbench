@@ -25,19 +25,6 @@ Rectangle
         ChannelStrip { node: modelData; height: parent?.height }
     }
 
-    MouseArea
-    {
-        anchors.fill: parent
-
-        onPressedChanged:
-        {
-            if (!pressed)
-                return
-
-            Window.window.startSystemMove()
-        }
-    }
-
     TopBar
     {
         id: topBar

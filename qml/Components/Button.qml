@@ -3,9 +3,13 @@ import QtQuick.Controls.impl
 import QtQuick.Templates as T
 
 
-T.Button
+MouseArea
 {
     id: control
+
+    property bool checked: false
+    property string text
+    property alias font: text.font
 
     property bool roundLeft: true
     property bool roundRight: true
@@ -17,17 +21,10 @@ T.Button
     property color bgGradientStartColor: "#4f5f6c"
     property color bgGradientStartPressedColor: "#24282c"
 
-    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
-        implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-        implicitContentHeight + topPadding + bottomPadding)
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-    padding: 6
-    horizontalPadding: padding + 2
-    spacing: 6
-
-    font.pointSize: 14
-
+    propagateComposedEvents: true
+    onClicked: (event) => { console.log("Button"); event.accepted = false }
 
     Rectangle
     {
@@ -69,7 +66,6 @@ T.Button
             }
         }
 
-
         Rectangle
         {
             x: 2
@@ -86,8 +82,10 @@ T.Button
         }
     }
 
-    contentItem: Text
+    Text
     {
+        id: text
+
         anchors.centerIn: parent
         anchors.verticalCenterOffset: control.textVerticalOffset
 
@@ -95,7 +93,7 @@ T.Button
         verticalAlignment: Text.AlignVCenter
 
         color: control.pressed || control.checked? "#dddddd" : "#ffffff"
-        font: control.font
+        font.pointSize: 14
 
         elide: Text.ElideRight
 

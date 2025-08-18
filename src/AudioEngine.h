@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include "Nodes/Node.h"
+#include "Nodes/ChannelStrip.h"
 #include "PluginManager.h"
 #include "Utils/RecursiveFileSystemWatcher.h"
 
@@ -19,6 +20,7 @@ class AudioEngine final : public QObject
     Q_OBJECT
     Q_PROPERTY(PluginManager* pluginManager READ pluginManager CONSTANT)
     Q_PROPERTY(bool isRunning READ isRunning WRITE setIsRunning NOTIFY isRunningChanged)
+    Q_PROPERTY(Node* rootNode READ rootNode NOTIFY rootNodeChanged)
     Q_PROPERTY(QList<Node*> channelStrips READ channelStrips NOTIFY channelStripsChanged)
     Q_PROPERTY(double bpm READ bpm WRITE setBpm NOTIFY bpmChanged)
     Q_PROPERTY(float outputVolume READ outputVolume WRITE setOutputVolume NOTIFY outputVolumeChanged)
@@ -41,7 +43,8 @@ class AudioEngine final : public QObject
 
     void clearPluginsList();
 
-    [[nodiscard]] QList<Node*> channelStrips() const;
+    [[nodiscard]] Node* rootNode() const { return m_rootNode; }
+    [[nodiscard]] QList<Node*> channelStrips() const { return m_rootNode? m_rootNode->channels() : QList<Node*>{}; }
 
     [[nodiscard]] bool isRunning() const;
     void setIsRunning(bool newIsRunning);
@@ -57,6 +60,7 @@ class AudioEngine final : public QObject
 
     [[nodiscard]] QUndoStack& undoStack() const { return *m_undoStack; }
 
+    uint64_t currentSample = 0;
 
   public slots:
     void addNewChannelStrip();
@@ -65,6 +69,7 @@ class AudioEngine final : public QObject
 
 
   signals:
+    void rootNodeChanged();
     void isByPassedChanged();
     void channelStripsChanged();
 
@@ -97,7 +102,7 @@ class AudioEngine final : public QObject
 
     float* m_outputBuffer[2] = {nullptr, nullptr};
 
-    QList<Node*> m_channelStrips;
+    ChannelStrip* m_rootNode = nullptr;
 
     std::atomic<float> m_outputVolume = 0.3f;
 

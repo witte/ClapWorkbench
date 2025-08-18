@@ -57,9 +57,8 @@ PluginHost::PluginHost(Node* parent)
 
 PluginHost::~PluginHost()
 {
-    qDebug() << "PluginHost::~PluginHost()" << m_name;
     setIsFloatingWindowOpen(false);
-    PluginHost::deactivate();
+    deactivate();
     destroyGuiWindow();
 
     if (m_plugin)
@@ -131,6 +130,7 @@ void PluginHost::setIsFloatingWindowOpen(const bool value)
         {
             m_floatingWindow->deleteLater();
             setFloatingWindow(nullptr);
+            destroyGuiWindow();
         });
     }
     else
@@ -356,7 +356,7 @@ void PluginHost::process()
     m_process.frames_count = m_blockSize;
 
     transport_event.song_pos_beats = static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * song_pos_beats));
-    transport_event.song_pos_seconds = current_sample / m_sampleRate;
+    transport_event.song_pos_seconds = AudioEngine::instance()->currentSample / m_sampleRate;
 
     transport_event.tempo = AudioEngine::instance()->bpm();
     transport_event.tempo_inc = 0.0;
@@ -377,7 +377,6 @@ void PluginHost::process()
     (void)clapStatus;
 
     song_pos_beats += somethingElse;
-    current_sample += m_blockSize;
 
     for (size_t i = 0; i < m_evOut.size(); ++i)
     {
@@ -636,6 +635,11 @@ bool PluginHost::guiRequestResize(uint32_t, uint32_t) noexcept
     emit guiSizeChanged();
 
     return true;
+}
+
+void PluginHost::logLog(const clap_log_severity severity, const char* message) const noexcept
+{
+    qDebug() << "'" << m_name << "'" << severity << ":" << message;
 }
 
 // void PluginHost::guiResizeHintsChanged() noexcept {}

@@ -27,7 +27,7 @@ class ChannelStrip final : public Node
     [[nodiscard]] QJsonObject getState() const override;
     void loadState(const QJsonObject& stateToLoad) override;
 
-    [[nodiscard]] QList<Node*> channels() const { return m_channels;}
+    [[nodiscard]] QList<Node*> channels() const { return m_channels; }
 
     [[nodiscard]] double outputVolume() const;
     void setOutputVolume(double newOutputVolume);
@@ -40,7 +40,7 @@ class ChannelStrip final : public Node
 
   public slots:
     void addNode(const QJsonObject& state) override;
-    void removeNode(const QJsonObject& state) override;
+    void removeNode(Node* nodeToRemove, const QString& placementInfo) override;
 
     void load(PluginHost* plugin, const QString& path, int pluginIndex);
     void reorder(int from, int to);

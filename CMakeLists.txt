@@ -40,6 +40,7 @@ qt_add_executable(${PROJECT_NAME}
         src/AudioEngine.cpp
         src/Commands.h
         src/Commands.cpp
+        src/NodeGui.cpp
         src/App.h
         src/App.cpp
         src/Main.cpp

@@ -5,22 +5,27 @@ import ClapWorkbench
 import "Components" as O
 
 
-Rectangle
+NodeGui
 {
     id: control
 
-    property QtObject node
     property int insertHeight: 20
 
     width: nodeChannels.visible? nodeChannels.width + 151 : 151
 
-    color: "#404b56"
-    border.color: "#30373f"
-    border.width: 1
+    Rectangle
+    {
+        anchors.fill: parent
+
+        color: "#404b56"
+        border.color: "#30373f"
+        border.width: 1
+    }
 
     Row
     {
         id: nodeChannels
+
         spacing: 0
         layoutDirection: Qt.RightToLeft
         anchors.top: parent.top
@@ -94,6 +99,8 @@ Rectangle
             border.color: "#aA262A2E"
             border.width: 1
 
+            focusPolicy: Qt.NoFocus
+
             O.ReorderableListView
             {
                 id: pluginSlots
@@ -102,6 +109,7 @@ Rectangle
                 height: 260
 
                 model: node.nodes
+                node: control.node
 
                 delegate: O.PluginSlot
                 {
@@ -197,7 +205,4 @@ Rectangle
             onClicked: node.isByPassed = !node.isByPassed
         }
     }
-
-    Component.onCompleted: console.log(`! ${node.name}`)
-    Component.onDestruction: console.log(`~ ${node.name}`)
 }

@@ -83,7 +83,7 @@ class Node : public QObject
 
   public slots:
     virtual void addNode(const QJsonObject& /*state*/) {}
-    virtual void removeNode(const QJsonObject& /*state*/) {}
+    virtual void removeNode(Node* /*nodeToRemove*/, const QString&) {}
 
 
   signals:

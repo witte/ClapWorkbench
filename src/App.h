@@ -32,10 +32,12 @@ class App final : public QGuiApplication
     void saveSession(const QString& path);
     void loadSession(const QString& path);
 
-    void openPluginBrowserWindow(Node* channelStrip, Node* pluginHostToLoadInto);
+    void openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto);
 
 
   private:
+    bool notify(QObject* object, QEvent* event) override;
+
     QString m_currentSessionPath;
 
     AudioEngine m_audioEngine;
