@@ -3,17 +3,20 @@ import QtQuick.Controls.Basic
 import "Components" as O
 
 
-WindowContainer {
+WindowContainer
+{
     id: control
 
     width: parent.width
     height: 36
 
-    window: Window {
+    window: Window
+    {
         width: control.width
         height: control.height
 
-        Rectangle {
+        Rectangle
+        {
             anchors.fill: parent
 
             color: "#404b56"
@@ -21,11 +24,13 @@ WindowContainer {
             border.width: 1
         }
 
-        Row {
+        Row
+        {
             spacing: 3
             padding: 4
 
-            O.Button {
+            O.Button
+            {
                 id: settings
 
                 width: 42
@@ -37,7 +42,8 @@ WindowContainer {
 
                 checked: mainMenu.visible
 
-                onClicked: {
+                onClicked:
+                {
                     let globalPos = control.parent.mapToGlobal(3, 4)
 
                     mainMenu.x = globalPos.x
@@ -45,12 +51,14 @@ WindowContainer {
                     mainMenu.visible = !mainMenu.visible
                 }
 
-                O.MainMenuWindow {
+                O.MainMenuWindow
+                {
                     id: mainMenu
                 }
             }
 
-            O.Button {
+            O.Button
+            {
                 id: toggleEngineRunning
 
                 width: 42
@@ -68,7 +76,7 @@ WindowContainer {
         {
             id: faderBpm
 
-            anchors.right: faderOutputVolume.left
+            anchors.right: parent.right
 
             width: 162
             height: control.height
@@ -80,46 +88,6 @@ WindowContainer {
             onPositionChanged: audioEngine.bpm = value
 
             orientation: Qt.Horizontal
-        }
-
-        O.Fader
-        {
-            id: faderOutputVolume
-
-            anchors.right: isByPassedBtn.left
-
-            width: 62
-            height: control.height
-
-            from: 0.0
-            to: 2.0
-
-            value: audioEngine.outputVolume
-            onPositionChanged: audioEngine.outputVolume = value
-
-            orientation: Qt.Horizontal
-        }
-
-        O.LightButton
-        {
-            id: isByPassedBtn
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: 3
-
-            bgHoveredColor: "#2f3338"
-            bgPressedColor: "#262A2E"
-
-            textColor: "#dddddd"
-            textPressedColor: "#bbbbbb"
-
-            font.pointSize: 14
-
-            text: "M"
-
-            checked: audioEngine.isByPassed
-            onClicked: audioEngine.isByPassed = !audioEngine.isByPassed
         }
     }
 }

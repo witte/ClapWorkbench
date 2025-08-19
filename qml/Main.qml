@@ -33,51 +33,13 @@ Rectangle
         anchors.right: parent.right
     }
 
-    ListView
+    ChannelStrip
     {
-        id: channels
+        node: audioEngine.rootNode
 
         anchors.top: topBar.bottom
-        anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-
-        model: audioEngine.channelStrips
-
-        orientation: ListView.Horizontal
-        layoutDirection: Qt.RightToLeft
-
-        boundsBehavior: Flickable.StopAtBounds
-        boundsMovement: Flickable.StopAtBounds
-
-        maximumFlickVelocity: 1
-
-        delegate: DelegateChooser
-        {
-            id: chooser
-            role: "type"
-
-            DelegateChoice { roleValue: 1; delegate: channelStripDelegate }
-            DelegateChoice { roleValue: 3; O.MidiFilePlayer { node: modelData } }
-        }
-
-        footer: Item
-        {
-            width: 32
-            height: channels.height
-
-            O.LightButton
-            {
-                anchors.verticalCenter: parent.verticalCenter
-
-                font.pointSize: 22
-                textVerticalOffset: -2
-
-                text: "+"
-
-                onClicked: audioEngine.addNewChannelStrip()
-            }
-        }
     }
 
     FileDialog

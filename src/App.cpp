@@ -51,6 +51,15 @@ App::App(int& argc, char** argv) : QGuiApplication(argc, argv)
 
     const QSettings settings{"witte", "ClapWorkbench"};
 
+    if (const auto lastLoadedSession = settings.value("lastLoadedSession").toString();
+        !lastLoadedSession.isEmpty())
+    {
+        loadSession(lastLoadedSession);
+    }
+
+    const bool isEngineRunning = settings.value("audioEngine/isRunning", false).toBool();
+    m_audioEngine.setIsRunning(isEngineRunning);
+
     constexpr int width = 1200;
     constexpr int height = 800;
 
@@ -71,15 +80,6 @@ App::App(int& argc, char** argv) : QGuiApplication(argc, argv)
     m_mainView.setGeometry(geometry);
     m_mainView.setMinimumWidth(480);
     m_mainView.setMinimumHeight(320);
-
-    if (const auto lastLoadedSession = settings.value("lastLoadedSession").toString();
-        !lastLoadedSession.isEmpty())
-    {
-        loadSession(lastLoadedSession);
-    }
-
-    const bool isEngineRunning = settings.value("audioEngine/isRunning", false).toBool();
-    m_audioEngine.setIsRunning(isEngineRunning);
 
     m_mainView.show();
 }

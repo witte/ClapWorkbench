@@ -24,8 +24,7 @@ AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
 {
     inst_ = this;
 
-    m_outputBuffer[0] = static_cast<float*>(std::calloc(1, m_bufferSize * 4));
-    m_outputBuffer[1] = static_cast<float*>(std::calloc(1, m_bufferSize * 4));
+    m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, { {"type", "ChannelStrip"}}));
 
     connect(this, &AudioEngine::stopRequested, this, [this]()
     {
@@ -57,12 +56,6 @@ AudioEngine::~AudioEngine()
         m_audio->stopStream();
         m_audio->closeStream();
     }
-
-    free(m_outputBuffer[0]);
-    free(m_outputBuffer[1]);
-
-    m_outputBuffer[0] = nullptr;
-    m_outputBuffer[1] = nullptr;
 
     clearPluginsList();
 }
@@ -102,11 +95,8 @@ void AudioEngine::loadSession(const QString& path)
     // TODO: check for null, show error popup
     m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, jsonDoc.object()));
 
-    connect(m_rootNode, &ChannelStrip::channelsChanged, this, &AudioEngine::channelStripsChanged);
-
     emit rootNodeChanged();
     emit m_rootNode->channelsChanged();
-    emit channelStripsChanged();
 }
 
 void AudioEngine::clearPluginsList()
@@ -175,13 +165,7 @@ void AudioEngine::start()
                        &AudioEngine::audioCallback,
                        this);
 
-    for (unsigned int i = 0; i < m_bufferSize; ++i)
-    {
-        m_outputBuffer[0][i] = 0.0f;
-        m_outputBuffer[1][i] = 0.0f;
-    }
-
-    m_rootNode->setPorts(2, m_outputBuffer, 2, m_outputBuffer);
+    m_rootNode->setPorts(2, nullptr, 2, nullptr);
     m_rootNode->activate(m_sampleRate, static_cast<int>(m_bufferSize));
 
     m_audio->startStream();
@@ -216,7 +200,7 @@ void AudioEngine::addNewChannelStrip()
 
     oldStatus.status = curStatusStatus;
     m_status.store(oldStatus);
-    emit channelStripsChanged();
+    emit rootNodeChanged();
 }
 
 void AudioEngine::unload(Node* pluginToUnload)
@@ -262,37 +246,6 @@ void AudioEngine::setIsRunning(const bool newIsRunning)
         return;
 
     stop();
-}
-
-float AudioEngine::outputVolume() const
-{
-    return m_outputVolume;
-}
-
-void AudioEngine::setOutputVolume(const float newOutputVolume)
-{
-    if (qFuzzyCompare(newOutputVolume, m_outputVolume))
-        return;
-
-    m_outputVolume = newOutputVolume;
-
-    emit outputVolumeChanged();
-}
-
-bool AudioEngine::isByPassed() const
-{
-    return m_status.load().isBypassed;
-}
-
-void AudioEngine::setIsByPassed(const bool newValue)
-{
-    auto status_ = m_status.load();
-    if (newValue == status_.isBypassed)
-        return;
-
-    status_.isBypassed = newValue;
-    m_status.store(status_);
-    emit isByPassedChanged();
 }
 
 double AudioEngine::bpm() const { return m_bpm; }
@@ -369,16 +322,11 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         }
     }
 
-    std::memset(engine->m_outputBuffer[0], 0, frameCount * sizeof(float));
-    std::memset(engine->m_outputBuffer[1], 0, frameCount * sizeof(float));
-
     engine->m_rootNode->process();
-
-    static int warnVolumeError = 1;
-    const auto outputVolume = engine->m_outputVolume.load();
 
     for (unsigned int i = 0; i < frameCount; ++i)
     {
+        static int warnVolumeError = 1;
         --warnVolumeError;
 
         if (engine->m_rootNode->buffer[0][i] > 1.0f || engine->m_rootNode->buffer[1][i] > 1.0f)
@@ -395,15 +343,13 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
             std::memset(engine->m_rootNode->buffer[1], 0, frameCount * sizeof(float));
             std::memset(out, 0, frameCount * sizeof(float) * 2);
 
-            status.isBypassed = true;
-            engine->m_status.store(status);
-            emit engine->isByPassedChanged();
+            engine->m_rootNode->setIsByPassed(true);
 
             break;
         }
 
-        out[2 * i]     = engine->m_rootNode->buffer[0][i] * outputVolume;
-        out[2 * i + 1] = engine->m_rootNode->buffer[1][i] * outputVolume;
+        out[2 * i]     = engine->m_rootNode->buffer[0][i];
+        out[2 * i + 1] = engine->m_rootNode->buffer[1][i];
     }
 
     engine->currentSample += frameCount;
