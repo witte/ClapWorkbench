@@ -212,6 +212,7 @@ void ChannelStrip::loadState(const QJsonObject& stateToLoad)
         m_nodes.push_back(plugin);
     }
 
+    emit channelsChanged();
     emit nodesChanged();
 }
 
@@ -232,10 +233,26 @@ void ChannelStrip::setOutputVolume(const double newOutputVolume)
 
 void ChannelStrip::addNode(const QJsonObject& /*state*/)
 {
+    ++pendingTopologyChanges;
 
+    QTimer::singleShot(700, this, [this]()
+    {
+        auto* plugin = Node::create(this, {{"type", "ChannelStrip"}});
+        plugin->setPorts(2, nullptr, 2, nullptr);
+        plugin->activate(48000, m_bufferSize);
+
+        auto tmpStatus = status.load();
+        tmpStatus.status = S::Starting;
+        plugin->status.store(tmpStatus);
+
+        m_channels.push_back(plugin);
+        emit channelsChanged();
+
+        --pendingTopologyChanges;
+    });
 }
 
-void ChannelStrip::removeNode(Node* nodeToRemove, const QString& placementInfo)
+void ChannelStrip::removeNode(Node* nodeToRemove, const QString&)
 {
     if (!nodeToRemove)
         return;
@@ -243,21 +260,19 @@ void ChannelStrip::removeNode(Node* nodeToRemove, const QString& placementInfo)
     if (const auto* parent = nodeToRemove->parent(); !parent || parent != this)
         return;
 
-    QString pi = placementInfo;
-
     ++pendingTopologyChanges;
 
-    QTimer::singleShot(700, this, [this, nodeToRemove, pi]()
+    QTimer::singleShot(700, this, [this, nodeToRemove]()
     {
-        if (pi == "pluginsList")
-        {
-            m_nodes.removeAll(nodeToRemove);
-            emit nodesChanged();
-        }
-        else
+        if (nodeToRemove->type() == Node::Type::ChannelStrip)
         {
             m_channels.removeAll(nodeToRemove);
             emit channelsChanged();
+        }
+        else
+        {
+            m_nodes.removeAll(nodeToRemove);
+            emit nodesChanged();
         }
 
         if (nodeToRemove)

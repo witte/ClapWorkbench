@@ -33,13 +33,33 @@ Rectangle
         anchors.right: parent.right
     }
 
-    ChannelStrip
+    NodeGui
     {
+        anchors.fill: flickable
         node: audioEngine.rootNode
+    }
+
+    Flickable
+    {
+        id: flickable
 
         anchors.top: topBar.bottom
-        anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        anchors.left: parent.left
+
+        contentWidth: rootChannelStrip.width > flickable.width? rootChannelStrip.width : flickable.width
+
+        ChannelStrip
+        {
+            id: rootChannelStrip
+
+            node: audioEngine.rootNode
+
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+        }
     }
 
     FileDialog

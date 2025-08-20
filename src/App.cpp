@@ -166,10 +166,16 @@ void App::openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto)
 
 bool App::notify(QObject* object, QEvent* event)
 {
-    if (event->type() != QEvent::KeyPress || !NodeGui::hoveredNode)
+    if (event->type() != QEvent::KeyPress || !NodeGui::hoveredNodeGui)
         return QGuiApplication::notify(object, event);
 
-    auto* node = NodeGui::hoveredNode->node();
+    if (const auto* focusObject = QGuiApplication::focusObject();
+        focusObject && focusObject->metaObject()->className() == QString("QQuickTextInput"))
+    {
+        return QGuiApplication::notify(object, event);
+    }
+
+    auto* node = NodeGui::hoveredNodeGui->node();
     if (!node)
         return QGuiApplication::notify(object, event);
 
@@ -179,11 +185,38 @@ bool App::notify(QObject* object, QEvent* event)
 
     if (keyEvent->key() == Qt::Key_A)
     {
-        // TODO: set index
-        if (NodeGui::hoveredNode->placementInfo() == "pluginsList")
+        if (node->type() == Node::Type::PluginHost)
+        {
             node = dynamic_cast<Node*>(node->parent());
 
-        openPluginBrowserWindow(node, nullptr);
+            openPluginBrowserWindow(node, nullptr);
+        }
+        else if (node->type() == Node::Type::ChannelStrip)
+        {
+            // TODO: set index
+            if (NodeGui::hoveredNodeGui->placementInfo() == "pluginsList")
+            {
+                openPluginBrowserWindow(node, nullptr);
+            }
+            else
+            {
+                if (keyEvent->modifiers() & Qt::ShiftModifier)
+                {
+                    node->addNode({});
+                    qDebug() << node->name() << true;
+                }
+                else
+                {
+                    if (node->parent())
+                        node = dynamic_cast<Node*>(node->parent());
+
+                    node->addNode({});
+                    qDebug() << node->name() << false;
+                }
+
+                return true;
+            }
+        }
     }
     else if (keyEvent->key() == Qt::Key_Q)
     {
@@ -191,7 +224,8 @@ bool App::notify(QObject* object, QEvent* event)
         if (!parent)
             return QGuiApplication::notify(object, event);
 
-        parent->removeNode(node, NodeGui::hoveredNode->placementInfo());
+        parent->removeNode(node, NodeGui::hoveredNodeGui->placementInfo());
+        return true;
     }
 
     return QGuiApplication::notify(object, event);

@@ -1,7 +1,7 @@
 #include "NodeGui.h"
 
 
-NodeGui* NodeGui::hoveredNode = nullptr;
+NodeGui* NodeGui::hoveredNodeGui = nullptr;
 QPointF NodeGui::pos = QPointF();
 
 NodeGui::NodeGui(QQuickItem* parent) : QQuickItem(parent)
@@ -23,7 +23,7 @@ void NodeGui::mousePressEvent(QMouseEvent* event)
 void NodeGui::keyReleaseEvent(QKeyEvent* event)
 {
     qDebug() << ": " << event->key()
-        << (hoveredNode && hoveredNode->m_node? hoveredNode->m_node->name() : "no node")
+        << (hoveredNodeGui && hoveredNodeGui->m_node? hoveredNodeGui->m_node->name() : "no node")
         << pos;
 }
 
@@ -35,8 +35,10 @@ void NodeGui::hoverEnterEvent(QHoverEvent*)
 
 void NodeGui::hoverMoveEvent(QHoverEvent* event)
 {
-    hoveredNode = this;
-    pos = event->position();
+    hoveredNodeGui = this;
+    pos = { event->position().x() / width(), event->position().y() / height() };
+
+    event->accept();
 }
 
 void NodeGui::hoverLeaveEvent(QHoverEvent*)

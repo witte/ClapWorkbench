@@ -12,7 +12,7 @@ class NodeGui : public QQuickItem
     QML_ELEMENT
 
   public:
-    static NodeGui* hoveredNode;
+    static NodeGui* hoveredNodeGui;
     static QPointF pos;
 
     explicit NodeGui(QQuickItem* parent = nullptr);

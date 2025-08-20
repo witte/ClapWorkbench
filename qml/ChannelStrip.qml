@@ -30,7 +30,7 @@ NodeGui
         layoutDirection: Qt.RightToLeft
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: 6
 
         Repeater
         {
@@ -73,15 +73,20 @@ NodeGui
             id: input
 
             y: 4
-            width: contentWidth
+            width: parent.width
             height: contentHeight
-            anchors.horizontalCenter: parent.horizontalCenter
 
-            text: node.name
+            horizontalAlignment: Text.AlignHCenter
+
+            text: control.node.name
 
             color: "#dddddd"
 
-            onEditingFinished: node.name = text
+            onEditingFinished:
+            {
+                control.node.name = text
+                input.focus = false
+            }
         }
 
         Rectangle
@@ -158,8 +163,8 @@ NodeGui
             from: 0.0
             to: 2.0
 
-            value: node.outputVolume
-            onPositionChanged: node.outputVolume = value
+            value: control.node.outputVolume
+            onPositionChanged: control.node.outputVolume = value
 
             orientation: Qt.Vertical
         }

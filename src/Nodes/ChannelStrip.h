@@ -40,7 +40,7 @@ class ChannelStrip final : public Node
 
   public slots:
     void addNode(const QJsonObject& state) override;
-    void removeNode(Node* nodeToRemove, const QString& placementInfo) override;
+    void removeNode(Node* nodeToRemove, const QString&) override;
 
     void load(PluginHost* plugin, const QString& path, int pluginIndex);
     void reorder(int from, int to);
