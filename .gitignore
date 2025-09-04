@@ -8,6 +8,7 @@
 CMakeLists.txt.user*
 
 
+__tests
 build/*
 cmake-build-debug/*
 cmake-build-release/*

@@ -11,7 +11,6 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include "Utils.h"
-#include "Nodes/ChannelStrip.h"
 #include "Nodes/PluginHost.h"
 #include "Components/PluginQuickView.h"
 #include "NodeGui.h"
@@ -58,7 +57,7 @@ App::App(int& argc, char** argv) : QGuiApplication(argc, argv)
     }
 
     const bool isEngineRunning = settings.value("audioEngine/isRunning", false).toBool();
-    m_audioEngine.setIsRunning(isEngineRunning);
+    m_audioEngine.setIsActivated(isEngineRunning);
 
     constexpr int width = 1200;
     constexpr int height = 800;
@@ -90,7 +89,7 @@ App::~App()
     const auto geomm = m_mainView.geometry();
 
     settings.setValue("mainWindow/geometry", geomm);
-    settings.setValue("audioEngine/isRunning", m_audioEngine.isRunning());
+    settings.setValue("audioEngine/isRunning", m_audioEngine.isActivated());
     settings.setValue("lastLoadedSession", m_currentSessionPath);
 }
 
@@ -169,9 +168,16 @@ bool App::notify(QObject* object, QEvent* event)
     if (event->type() != QEvent::KeyPress || !NodeGui::hoveredNodeGui)
         return QGuiApplication::notify(object, event);
 
-    if (const auto* focusObject = QGuiApplication::focusObject();
+    const auto* keyEvent = dynamic_cast<QKeyEvent*>(event);
+
+    if (auto* focusObject = QGuiApplication::focusObject();
         focusObject && focusObject->metaObject()->className() == QString("QQuickTextInput"))
     {
+        if (keyEvent->key() == Qt::Key_Escape)
+        {
+            focusObject->setProperty("focus", false);
+        }
+
         return QGuiApplication::notify(object, event);
     }
 
@@ -179,7 +185,6 @@ bool App::notify(QObject* object, QEvent* event)
     if (!node)
         return QGuiApplication::notify(object, event);
 
-    const auto* keyEvent = dynamic_cast<QKeyEvent*>(event);
     if (keyEvent->isAutoRepeat())
         return QGuiApplication::notify(object, event);
 

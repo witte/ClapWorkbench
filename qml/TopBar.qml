@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import ClapWorkbench
 import "Components" as O
 
 
@@ -67,27 +68,40 @@ WindowContainer
                 text: "\u23FB"
                 font.bold: true
 
-                checked: audioEngine.isRunning
-                onClicked: audioEngine.isRunning = !audioEngine.isRunning
+                checked: audioEngine.isActivated
+                onClicked: audioEngine.isActivated = !audioEngine.isActivated
             }
         }
 
-        O.Fader
+        Row
         {
-            id: faderBpm
+            spacing: 3
+            padding: 5
 
-            anchors.right: parent.right
+            anchors.horizontalCenter: parent.horizontalCenter
 
-            width: 162
-            height: control.height
+            O.Button
+            {
+                id: play
 
-            from: 40.0
-            to: 240.0
+                width: 32
+                height: 26
+                textVerticalOffset: -0.5
+                textHorizontalOffset: 1
 
-            value: audioEngine.bpm
-            onPositionChanged: audioEngine.bpm = value
+                roundLeft: false
+                roundRight: false
 
-            orientation: Qt.Horizontal
+                text: "\u25B6"
+                font.pointSize: 20
+
+                enabled: audioEngine.isActivated
+                checked: audioEngine.isPlaying
+                onClicked: audioEngine.isPlaying = !audioEngine.isPlaying
+            }
+
+            O.BpmDisplay
+            {}
         }
     }
 }

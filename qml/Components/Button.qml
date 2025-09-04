@@ -14,6 +14,7 @@ MouseArea
     property bool roundLeft: true
     property bool roundRight: true
     property double textVerticalOffset: 0
+    property double textHorizontalOffset: 0
 
     property color bgColor: "#475460"
     property color bgPressedColor: "#262A2E"
@@ -24,7 +25,6 @@ MouseArea
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 
     propagateComposedEvents: true
-    onClicked: (event) => { console.log("Button"); event.accepted = false }
 
     Rectangle
     {
@@ -88,6 +88,7 @@ MouseArea
 
         anchors.centerIn: parent
         anchors.verticalCenterOffset: control.textVerticalOffset
+        anchors.horizontalCenterOffset: control.textHorizontalOffset
 
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

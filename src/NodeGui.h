@@ -18,7 +18,6 @@ class NodeGui : public QQuickItem
     explicit NodeGui(QQuickItem* parent = nullptr);
     ~NodeGui() override;
 
-    void mousePressEvent(QMouseEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
 
     void hoverEnterEvent(QHoverEvent*) override;

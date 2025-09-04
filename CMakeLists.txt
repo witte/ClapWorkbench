@@ -62,6 +62,7 @@ qt_add_qml_module(${PROJECT_NAME}
         QtQuick.Dialogs
         QtQml.WorkerScript
     QML_FILES
+        qml/Components/BpmDisplay.qml
         qml/Components/Button.qml
         qml/Components/ComboBox.qml
         qml/Components/Fader.qml

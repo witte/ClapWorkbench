@@ -19,7 +19,8 @@ class AudioEngine final : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(PluginManager* pluginManager READ pluginManager CONSTANT)
-    Q_PROPERTY(bool isRunning READ isRunning WRITE setIsRunning NOTIFY isRunningChanged)
+    Q_PROPERTY(bool isActivated READ isActivated WRITE setIsActivated NOTIFY isActivatedChanged)
+    Q_PROPERTY(bool isPlaying READ isPlaying WRITE setIsPlaying NOTIFY isPlayingChanged)
     Q_PROPERTY(Node* rootNode READ rootNode NOTIFY rootNodeChanged)
     Q_PROPERTY(double bpm READ bpm WRITE setBpm NOTIFY bpmChanged)
 
@@ -32,19 +33,21 @@ class AudioEngine final : public QObject
 
     [[nodiscard]] PluginManager* pluginManager() const;
 
-    void start();
+    void activate();
     void pause();
-    void stop();
+    void requestDeactivate();
+    void deactivate();
 
     void loadSession(const QString& path);
-
-    void clearPluginsList();
 
     [[nodiscard]] Node* rootNode() const { return m_rootNode; }
     [[nodiscard]] QList<Node*> channelStrips() const { return m_rootNode? m_rootNode->channels() : QList<Node*>{}; }
 
-    [[nodiscard]] bool isRunning() const;
-    void setIsRunning(bool newIsRunning);
+    [[nodiscard]] bool isActivated() const;
+    void setIsActivated(bool newIsActivated);
+
+    [[nodiscard]] bool isPlaying() const;
+    void setIsPlaying(bool newIsActivated);
 
     [[nodiscard]] double bpm() const;
     void setBpm(double newBpm);
@@ -52,6 +55,7 @@ class AudioEngine final : public QObject
     [[nodiscard]] QUndoStack& undoStack() const { return *m_undoStack; }
 
     uint64_t currentSample = 0;
+
 
   public slots:
     void addNewChannelStrip();
@@ -61,7 +65,8 @@ class AudioEngine final : public QObject
 
   signals:
     void rootNodeChanged();
-    void isRunningChanged();
+    void isActivatedChanged();
+    void isPlayingChanged();
     void bpmChanged();
 
     void stopRequested();

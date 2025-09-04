@@ -26,38 +26,15 @@ AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
 
     m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, { {"type", "ChannelStrip"}}));
 
-    connect(this, &AudioEngine::stopRequested, this, [this]()
-    {
-        qDebug() << "AudioEngine::stopRequested:";
-        auto curStatus = m_status.load();
-        curStatus.status = S::Stopped;
-        m_status.store(curStatus);
-
-        if (m_audio->isStreamOpen())
-        {
-            m_audio->stopStream();
-            m_audio->closeStream();
-        }
-
-        m_rootNode->deactivate();
-
-        m_audio.reset();
-
-        emit isRunningChanged();
-    });
+    connect(this, &AudioEngine::stopRequested, this, &AudioEngine::deactivate);
 
     m_undoStack = new QUndoStack(this);
 }
 
 AudioEngine::~AudioEngine()
 {
-    if (m_audio && m_audio->isStreamOpen())
-    {
-        m_audio->stopStream();
-        m_audio->closeStream();
-    }
-
-    clearPluginsList();
+    deactivate();
+    m_rootNode->deleteLater();
 }
 
 PluginManager* AudioEngine::pluginManager() const
@@ -65,7 +42,7 @@ PluginManager* AudioEngine::pluginManager() const
     return PluginManager::instance();
 }
 
-void AudioEngine::stop()
+void AudioEngine::requestDeactivate()
 {
     if (!m_audio)
         return;
@@ -75,10 +52,29 @@ void AudioEngine::stop()
     m_status.store(curStatus);
 }
 
+void AudioEngine::deactivate()
+{
+    qDebug() << "AudioEngine::deactivate";
+
+    auto curStatus = m_status.load();
+    curStatus.status = S::Stopped;
+    m_status.store(curStatus);
+
+    if (m_audio && m_audio->isStreamOpen())
+    {
+        m_audio->stopStream();
+        m_audio->closeStream();
+    }
+
+    m_rootNode->deactivate();
+
+    m_audio.reset();
+
+    emit isActivatedChanged();
+}
+
 void AudioEngine::loadSession(const QString& path)
 {
-    clearPluginsList();
-
     if (path.isEmpty())
         return;
 
@@ -92,26 +88,19 @@ void AudioEngine::loadSession(const QString& path)
     const auto jsonData = file.readAll();
     const auto jsonDoc = QJsonDocument::fromJson(jsonData);
 
-    // TODO: check for null, show error popup
     m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, jsonDoc.object()));
+
+    if (!m_rootNode)
+    {
+        qWarning() << "could not load session:" << path;
+        return;
+    }
 
     emit rootNodeChanged();
     emit m_rootNode->channelsChanged();
 }
 
-void AudioEngine::clearPluginsList()
-{
-    if (!m_rootNode)
-        return;
-
-    for (auto* channelStrip : m_rootNode->m_channels)
-    {
-        channelStrip->clearNodes();
-        emit channelStrip->nodesChanged();
-    }
-}
-
-void AudioEngine::start()
+void AudioEngine::activate()
 {
     m_audio = std::make_unique<RtAudio>();
     if (!m_audio)
@@ -120,7 +109,7 @@ void AudioEngine::start()
         auto curStatus = m_status.load();
         curStatus.status = S::Inactive;
         m_status.store(curStatus);
-        emit isRunningChanged();
+        emit isActivatedChanged();
 
         return;
     }
@@ -173,7 +162,7 @@ void AudioEngine::start()
     auto curStatus = m_status.load();
     curStatus.status = S::Starting;
     m_status.store(curStatus);
-    emit isRunningChanged();
+    emit isActivatedChanged();
 }
 
 void AudioEngine::pause()
@@ -224,28 +213,39 @@ void AudioEngine::unload(Node* pluginToUnload)
     });
 }
 
-bool AudioEngine::isRunning() const
+bool AudioEngine::isActivated() const
 {
     return m_status.load().status > S::Stopped;
 }
 
-void AudioEngine::setIsRunning(const bool newIsRunning)
+void AudioEngine::setIsActivated(const bool newIsActivated)
 {
     const auto curStatus = m_status.load();
 
-    if (newIsRunning)
+    if (newIsActivated)
     {
         if (curStatus.status == S::Starting || curStatus.status == S::Running)
             return;
 
-        start();
+        activate();
         return;
     }
 
     if (curStatus.status != S::Starting && curStatus.status != S::Running)
         return;
 
-    stop();
+    requestDeactivate();
+}
+
+bool AudioEngine::isPlaying() const
+{
+    return m_status.load().status == S::Running;
+
+}
+
+void AudioEngine::setIsPlaying(const bool /* newIsActivated */)
+{
+
 }
 
 double AudioEngine::bpm() const { return m_bpm; }

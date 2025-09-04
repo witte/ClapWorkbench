@@ -14,11 +14,6 @@ NodeGui::NodeGui(QQuickItem* parent) : QQuickItem(parent)
 
 NodeGui::~NodeGui() = default;
 
-void NodeGui::mousePressEvent(QMouseEvent* event)
-{
-    qDebug() << "!" << (m_node? m_node->name() : "-");
-    event->accept();
-}
 
 void NodeGui::keyReleaseEvent(QKeyEvent* event)
 {
