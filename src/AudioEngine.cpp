@@ -26,7 +26,7 @@ AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
 
     m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, { {"type", "ChannelStrip"}}));
 
-    connect(this, &AudioEngine::stopRequested, this, &AudioEngine::deactivate);
+    connect(this, &AudioEngine::readyToDeactivate, this, &AudioEngine::deactivate);
 
     m_undoStack = new QUndoStack(this);
 }
@@ -40,64 +40,6 @@ AudioEngine::~AudioEngine()
 PluginManager* AudioEngine::pluginManager() const
 {
     return PluginManager::instance();
-}
-
-void AudioEngine::requestDeactivate()
-{
-    if (!m_audio)
-        return;
-
-    auto curStatus = m_status.load();
-    curStatus.status = S::StopRequested;
-    m_status.store(curStatus);
-}
-
-void AudioEngine::deactivate()
-{
-    qDebug() << "AudioEngine::deactivate";
-
-    auto curStatus = m_status.load();
-    curStatus.status = S::Stopped;
-    m_status.store(curStatus);
-
-    if (m_audio && m_audio->isStreamOpen())
-    {
-        m_audio->stopStream();
-        m_audio->closeStream();
-    }
-
-    m_rootNode->deactivate();
-
-    m_audio.reset();
-
-    emit isActivatedChanged();
-}
-
-void AudioEngine::loadSession(const QString& path)
-{
-    if (path.isEmpty())
-        return;
-
-    QFile file(path.startsWith("file://")? path.mid(7) : path);
-    if (!file.open(QIODevice::ReadOnly))
-    {
-        qWarning() << "Failed to open file for reading:" << path;
-        return;
-    }
-
-    const auto jsonData = file.readAll();
-    const auto jsonDoc = QJsonDocument::fromJson(jsonData);
-
-    m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, jsonDoc.object()));
-
-    if (!m_rootNode)
-    {
-        qWarning() << "could not load session:" << path;
-        return;
-    }
-
-    emit rootNodeChanged();
-    emit m_rootNode->channelsChanged();
 }
 
 void AudioEngine::activate()
@@ -157,21 +99,80 @@ void AudioEngine::activate()
     m_rootNode->setPorts(2, nullptr, 2, nullptr);
     m_rootNode->activate(m_sampleRate, static_cast<int>(m_bufferSize));
 
-    m_audio->startStream();
-
     auto curStatus = m_status.load();
-    curStatus.status = S::Starting;
+    curStatus.status = S::Stopped;
     m_status.store(curStatus);
     emit isActivatedChanged();
+
+    m_audio->startStream();
+}
+
+void AudioEngine::requestDeactivate()
+{
+    if (!m_audio)
+        return;
+
+    auto curStatus = m_status.load();
+    curStatus.status = S::DeactivateRequested;
+    m_status.store(curStatus);
+}
+
+void AudioEngine::deactivate()
+{
+    qDebug() << "AudioEngine::deactivate";
+
+    auto curStatus = m_status.load();
+    curStatus.status = S::Inactive;
+    m_status.store(curStatus);
+    emit isActivatedChanged();
+    emit isPlayingChanged();
+
+    if (m_audio && m_audio->isStreamOpen())
+    {
+        m_audio->stopStream();
+        m_audio->closeStream();
+    }
+
+    m_rootNode->deactivate();
+
+    m_audio.reset();
 }
 
 void AudioEngine::pause()
 {
-    if (auto curStatus = m_status.load(); curStatus.status > S::Stopped)
+    auto curStatus = m_status.load();
+    if (curStatus.status <= S::Stopped)
+        return;
+
+    curStatus.status = S::Stopped;
+    m_status.store(curStatus);
+}
+
+void AudioEngine::loadSession(const QString& path)
+{
+    if (path.isEmpty())
+        return;
+
+    QFile file(path.startsWith("file://")? path.mid(7) : path);
+    if (!file.open(QIODevice::ReadOnly))
     {
-        curStatus.status = S::Stopped;
-        m_status.store(curStatus);
+        qWarning() << "Failed to open file for reading:" << path;
+        return;
     }
+
+    const auto jsonData = file.readAll();
+    const auto jsonDoc = QJsonDocument::fromJson(jsonData);
+
+    m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, jsonDoc.object()));
+
+    if (!m_rootNode)
+    {
+        qWarning() << "could not load session:" << path;
+        return;
+    }
+
+    emit rootNodeChanged();
+    emit m_rootNode->channelsChanged();
 }
 
 void AudioEngine::addNewChannelStrip()
@@ -215,7 +216,7 @@ void AudioEngine::unload(Node* pluginToUnload)
 
 bool AudioEngine::isActivated() const
 {
-    return m_status.load().status > S::Stopped;
+    return m_status.load().status >= S::Stopped;
 }
 
 void AudioEngine::setIsActivated(const bool newIsActivated)
@@ -224,14 +225,14 @@ void AudioEngine::setIsActivated(const bool newIsActivated)
 
     if (newIsActivated)
     {
-        if (curStatus.status == S::Starting || curStatus.status == S::Running)
+        if (curStatus.status >= S::Stopped)
             return;
 
         activate();
         return;
     }
 
-    if (curStatus.status != S::Starting && curStatus.status != S::Running)
+    if (curStatus.status <= S::OnError)
         return;
 
     requestDeactivate();
@@ -239,13 +240,24 @@ void AudioEngine::setIsActivated(const bool newIsActivated)
 
 bool AudioEngine::isPlaying() const
 {
-    return m_status.load().status == S::Running;
+    return m_status.load().status >= S::Starting && m_status.load().status <= S::Running;
 
 }
 
-void AudioEngine::setIsPlaying(const bool /* newIsActivated */)
+void AudioEngine::setIsPlaying(const bool newIsPlaying)
 {
+    auto status = m_status.load();
+    if (newIsPlaying == (status.status == S::Running))
+        return;
 
+    if (newIsPlaying)
+        status.status = S::Starting;
+    else
+        status.status = S::StopRequested;
+
+
+    m_status.store(status);
+    emit isPlayingChanged();
 }
 
 double AudioEngine::bpm() const { return m_bpm; }
@@ -282,20 +294,39 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         return 0;
     }
 
-    if (status.status == S::StopRequested)
+    if (status.status == S::DeactivateRequested)
     {
-        engine->m_rootNode->stopProcessing();
-
-        status.status = S::Stopping;
+        status.status = S::Stopped;
         engine->m_status.store(status);
-        emit engine->stopRequested();
+        emit engine->readyToDeactivate();
+
+        for (unsigned int i = 0; i < frameCount; ++i)
+        {
+            out[2 * i]     = 0.0f;
+            out[2 * i + 1] = 0.0f;
+        }
 
         return 0;
     }
 
+    if (status.status == S::StopRequested)
+    {
+        engine->m_rootNode->processNoteRawMidi(0, {0x00, 0x00, 0x00});
+
+        status.status = S::Stopping;
+        engine->m_status.store(status);
+    }
+
     if (status.status == S::Starting)
     {
-        engine->m_rootNode->startProcessing();
+        for (unsigned int i = 0; i < frameCount; ++i)
+        {
+            out[2 * i]     = 0.0f;
+            out[2 * i + 1] = 0.0f;
+        }
+
+        if (engine->m_rootNode->status.load().status != S::Running)
+            engine->m_rootNode->startProcessing();
 
         status.status = S::Running;
         engine->m_status.store(status);
@@ -324,6 +355,7 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     engine->m_rootNode->process();
 
+    bool isSilent = true;
     for (unsigned int i = 0; i < frameCount; ++i)
     {
         static int warnVolumeError = 1;
@@ -348,11 +380,22 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
             break;
         }
 
-        out[2 * i]     = engine->m_rootNode->buffer[0][i];
-        out[2 * i + 1] = engine->m_rootNode->buffer[1][i];
+        const float l = engine->m_rootNode->buffer[0][i];
+        const float r = engine->m_rootNode->buffer[1][i];
+
+        if (l > 0.01f || r > 0.01f)
+            isSilent = false;
+
+        out[2 * i]     = l;
+        out[2 * i + 1] = r;
     }
 
-    engine->currentSample += frameCount;
+    if (isSilent && status.status != S::Running)
+    {
+        status.status = S::Stopped;
+        engine->m_status.store(status);
+        engine->m_rootNode->stopProcessing();
+    }
 
     return 0;
 }

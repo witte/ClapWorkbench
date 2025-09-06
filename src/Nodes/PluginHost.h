@@ -143,8 +143,9 @@ class PluginHost final : public Node, public BaseHost
     clap_audio_buffer m_audioOut = {};
     int32_t m_blockSize = 0;
 
-    double samplesPerBeat = 60.0 / 120.0;
-    double song_pos_beats = 0.0;
+    double m_samplesPerBeat = 60.0 / 120.0;
+    double m_songPosBeats = 0.0;
+    uint64_t m_currentSample = 0;
 
 
     void requestRestart() noexcept override {};
@@ -154,12 +155,6 @@ class PluginHost final : public Node, public BaseHost
     bool implementsAudioPorts() const noexcept override { return true; }
     bool audioPortsIsRescanFlagSupported(uint32_t /*flag*/) noexcept override { return false; }
     void audioPortsRescan(uint32_t /*flags*/) noexcept override {}
-
-
-    bool implementsParams() const noexcept override { return true; }
-    void paramsRescan(clap_param_rescan_flags /*flags*/) noexcept override {};
-    void paramsClear(clap_id /*paramId*/, clap_param_clear_flags /*flags*/) noexcept override {};
-    void paramsRequestFlush() noexcept override {};
 
     // clap_host
     // void requestRestart() noexcept override;
@@ -178,11 +173,11 @@ class PluginHost final : public Node, public BaseHost
     bool implementsLog() const noexcept override { return true; }
     void logLog(clap_log_severity severity, const char *message) const noexcept override;
 
-    // // clap_host_params
-    // // bool implementsParams() const noexcept override { return true; }
-    // // void paramsRescan(clap_param_rescan_flags flags) noexcept override;
-    // // void paramsClear(clap_id paramId, clap_param_clear_flags flags) noexcept override;
-    // // void paramsRequestFlush() noexcept override;
+    // clap_host_params
+    bool implementsParams() const noexcept override { return true; }
+    void paramsRescan(clap_param_rescan_flags /*flags*/) noexcept override {};
+    void paramsClear(clap_id /*paramId*/, clap_param_clear_flags /*flags*/) noexcept override {};
+    void paramsRequestFlush() noexcept override {};
 
     // // clap_host_posix_fd_support
     // bool implementsPosixFdSupport() const noexcept override { return true; }
@@ -203,6 +198,9 @@ class PluginHost final : public Node, public BaseHost
     // bool implementsTimerSupport() const noexcept override { return true; }
     // bool timerSupportRegisterTimer(uint32_t periodMs, clap_id *timerId) noexcept override;
     // bool timerSupportUnregisterTimer(clap_id timerId) noexcept override;
+
+    // bool implementsTail() const noexcept override { return true; }
+    // void tailChanged() noexcept override;
 
     // // clap_host_thread_check
     // // bool threadCheckIsMainThread() const noexcept override;

@@ -189,6 +189,10 @@ void PluginHost::activate(const int32_t sample_rate, const int32_t blockSize)
     m_sampleRate = sample_rate;
     m_sampleStep = 1.0 / m_sampleRate;
     m_blockSize = blockSize;
+
+    m_songPosBeats = 0.0;
+    m_currentSample = 0;
+
     curStatus.status = S::Stopped;
     status.store(curStatus);
 }
@@ -208,11 +212,10 @@ void PluginHost::deactivate()
 
 void PluginHost::startProcessing()
 {
+    Node::startProcessing();
+
     if (!m_plugin)
         return;
-
-    m_evOut.clear();
-    m_evIn.clear();
 
     m_plugin->startProcessing();
 
@@ -303,7 +306,7 @@ void PluginHost::processNoteRawMidi(const int sampleOffset, const std::vector<un
     ev.data[1] = data[1];
     ev.data[2] = data[2];
 
-    m_evOut.push(&ev.header);
+    m_evIn.push(&ev.header);
 }
 
 void PluginHost::outputRawMidi(const int sampleOffset, const std::vector<unsigned char>& data)
@@ -347,16 +350,18 @@ void PluginHost::process()
     transport_event.header.flags = 0;
 
     transport_event.flags = CLAP_TRANSPORT_HAS_TEMPO |
-                            CLAP_TRANSPORT_HAS_BEATS_TIMELINE |
-                            CLAP_TRANSPORT_IS_PLAYING;
+                            CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
 
-    samplesPerBeat = m_sampleRate * (60.0 / AudioEngine::instance()->bpm());
+    if (AudioEngine::instance()->isPlaying())
+        transport_event.flags |= CLAP_TRANSPORT_IS_PLAYING;
 
-    const double somethingElse = m_blockSize / samplesPerBeat;
+    m_samplesPerBeat = m_sampleRate * (60.0 / AudioEngine::instance()->bpm());
+
+    const double somethingElse = m_blockSize / m_samplesPerBeat;
     m_process.frames_count = m_blockSize;
 
-    transport_event.song_pos_beats = static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * song_pos_beats));
-    transport_event.song_pos_seconds = AudioEngine::instance()->currentSample / m_sampleRate;
+    transport_event.song_pos_beats = static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * m_songPosBeats));
+    transport_event.song_pos_seconds = m_currentSample / m_sampleRate;
 
     transport_event.tempo = AudioEngine::instance()->bpm();
     transport_event.tempo_inc = 0.0;
@@ -375,8 +380,6 @@ void PluginHost::process()
 
     const auto clapStatus = m_plugin->process(&m_process);
     (void)clapStatus;
-
-    song_pos_beats += somethingElse;
 
     for (size_t i = 0; i < m_evOut.size(); ++i)
     {
@@ -422,7 +425,12 @@ void PluginHost::process()
         }
     }
 
-    // m_evOut.clear();
+    if (AudioEngine::instance()->isPlaying())
+    {
+        m_currentSample += m_blockSize;
+        m_songPosBeats += somethingElse;
+    }
+
     m_evIn.clear();
 }
 

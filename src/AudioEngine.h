@@ -34,9 +34,10 @@ class AudioEngine final : public QObject
     [[nodiscard]] PluginManager* pluginManager() const;
 
     void activate();
-    void pause();
     void requestDeactivate();
     void deactivate();
+
+    void pause();
 
     void loadSession(const QString& path);
 
@@ -47,7 +48,7 @@ class AudioEngine final : public QObject
     void setIsActivated(bool newIsActivated);
 
     [[nodiscard]] bool isPlaying() const;
-    void setIsPlaying(bool newIsActivated);
+    void setIsPlaying(bool newIsPlaying);
 
     [[nodiscard]] double bpm() const;
     void setBpm(double newBpm);
@@ -69,7 +70,8 @@ class AudioEngine final : public QObject
     void isPlayingChanged();
     void bpmChanged();
 
-    void stopRequested();
+    void readyToStop();
+    void readyToDeactivate();
 
 
   private:

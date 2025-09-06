@@ -14,6 +14,8 @@ enum class S : std::uint8_t
     Running,
     StopRequested,
     Stopping,
+    DeactivateRequested,
+    Deactivating,
     ToBeDeleted,
 };
 
@@ -63,8 +65,8 @@ class Node : public QObject
     virtual void activate(std::int32_t sampleRate, std::int32_t blockSize) = 0;
     virtual void deactivate() = 0;
 
-    virtual void startProcessing() = 0;
-    virtual void stopProcessing() = 0;
+    virtual void startProcessing();
+    virtual void stopProcessing();
 
     virtual void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data) = 0;
     virtual void process() = 0;

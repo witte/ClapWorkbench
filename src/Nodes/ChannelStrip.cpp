@@ -57,16 +57,11 @@ void ChannelStrip::deactivate()
 
 void ChannelStrip::startProcessing()
 {
-    for (auto* plugin : m_nodes)
-    {
-        if (plugin->status.load().status >= S::Stopped)
-            plugin->startProcessing();
-    }
+    Node::startProcessing();
 
     for (auto* plugin : m_channels)
     {
-        if (plugin->status.load().status >= S::Stopped)
-            plugin->startProcessing();
+        plugin->startProcessing();
     }
 
     auto curStatus = status.load();
@@ -76,8 +71,7 @@ void ChannelStrip::startProcessing()
 
 void ChannelStrip::stopProcessing()
 {
-    for (auto* plugin : m_nodes)
-        plugin->stopProcessing();
+    Node::stopProcessing();
 
     for (auto* plugin : m_channels)
         plugin->stopProcessing();
@@ -101,7 +95,7 @@ void ChannelStrip::process()
     std::memset(buffer[0], 0, m_bufferSize * sizeof(float));
     std::memset(buffer[1], 0, m_bufferSize * sizeof(float));
 
-    auto curStatus = status.load();
+    const auto curStatus = status.load();
     if (pendingTopologyChanges > 0)
         return;
 
@@ -299,7 +293,7 @@ void ChannelStrip::load(PluginHost* plugin, const QString& path, const int plugi
 
     m_pluginManager->load(*pluginToReload, path, pluginIndex);
 
-    if (status.load().status > S::Stopped)
+    if (status.load().status >= S::Stopped)
     {
         pluginToReload->setPorts(2, buffer, 2, buffer);
         pluginToReload->activate(48000, static_cast<int>(m_bufferSize));

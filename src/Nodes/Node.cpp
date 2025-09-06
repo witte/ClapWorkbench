@@ -92,3 +92,18 @@ void Node::clearNodes()
 
     m_nodes.clear();
 }
+
+void Node::startProcessing()
+{
+    m_evIn.clear();
+    m_evOut.clear();
+
+    for (auto* node : m_nodes)
+        node->startProcessing();
+}
+
+void Node::stopProcessing()
+{
+    for (auto* node : m_nodes)
+        node->stopProcessing();
+}

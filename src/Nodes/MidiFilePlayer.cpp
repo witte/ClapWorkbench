@@ -20,6 +20,7 @@ void MidiFilePlayer::deactivate() {}
 
 void MidiFilePlayer::startProcessing()
 {
+    Node::startProcessing();
     qDebug() << "MidiFilePlayer::startProcessing";
 }
 
