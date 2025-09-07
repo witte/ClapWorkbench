@@ -1,6 +1,7 @@
 #pragma once
 #include "Node.h"
 #include "PluginHost.h"
+#include <MidiFile.h>
 
 
 class MidiFilePlayer : public Node
@@ -21,10 +22,13 @@ class MidiFilePlayer : public Node
     void stopProcessing() override;
 
     void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data) override;
-    void process() override;
+    void process(const clap_process& process) override;
 
     [[nodiscard]] float outputVolume() const;
     void setOutputVolume(float newOutputVolume);
+
+    [[nodiscard]] bool isByPassed() const override;
+    void setIsByPassed(bool newValue) override;
 
     [[nodiscard]] const QString& filePath() const;
     void setFilePath(const QString& newFilePath);
@@ -42,7 +46,25 @@ class MidiFilePlayer : public Node
     std::atomic<Status> m_status;
     std::atomic<float> m_outputVolume = 0.7f;
 
+    clap_audio_buffer m_audioIn = {};
+    clap_audio_buffer m_audioOut = {};
+
     QString m_filePath;
 
     unsigned int m_bufferSize = 4096;
+
+    smf::MidiFile midifile;
+    double m_sampleRate = 48000.0;
+    double m_latestLoopBeginning = 0.0;
+    double m_tpq = 0.0;
+    double m_fileLengthInSeconds = 0.0;
+    double m_fileLengthInTicks = 0.0;
+    uint64_t m_currentSample = 0;
+    int m_currentEventIndex = 0;
+    bool m_lastIsPlaying = false;
+    bool m_isStarting = false;
+    bool m_shouldStop = false;
+    std::bitset<128> activeNotes;
+
+    void sendEvent(const clap_process* process, uint32_t sampleOffset, std::array<uint8_t, 3> message, bool shouldPrint = true);
 };

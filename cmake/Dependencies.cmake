@@ -17,3 +17,13 @@ function(setupDependencies version os arch)
 
     set(CMAKE_PREFIX_PATH "${deps_root_dir}/share;${deps_root_dir}/lib/cmake;${CMAKE_PREFIX_PATH}" PARENT_SCOPE)
 endfunction()
+
+include(FetchContent)
+FetchContent_Declare(
+        midifile
+        GIT_REPOSITORY https://github.com/witte/midifile.git
+        GIT_TAG master
+        FIND_PACKAGE_ARGS NAMES midifile
+)
+
+FetchContent_MakeAvailable(midifile)

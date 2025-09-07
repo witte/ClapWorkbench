@@ -8,7 +8,7 @@ class ChannelStrip final : public Node
 {
     Q_OBJECT
     Q_PROPERTY(QList<Node*> channels READ channels NOTIFY channelsChanged)
-    Q_PROPERTY(double outputVolume READ outputVolume WRITE setOutputVolume NOTIFY outputVolumeChanged)
+    Q_PROPERTY(float outputVolume READ outputVolume WRITE setOutputVolume NOTIFY outputVolumeChanged)
 
   public:
     explicit ChannelStrip(Node* parent);
@@ -22,15 +22,15 @@ class ChannelStrip final : public Node
     void stopProcessing() override;
 
     void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data) override;
-    void process() override;
+    void process(const clap_process& process) override;
 
     [[nodiscard]] QJsonObject getState() const override;
     void loadState(const QJsonObject& stateToLoad) override;
 
     [[nodiscard]] QList<Node*> channels() const { return m_channels; }
 
-    [[nodiscard]] double outputVolume() const;
-    void setOutputVolume(double newOutputVolume);
+    [[nodiscard]] float outputVolume() const;
+    void setOutputVolume(float newOutputVolume);
 
 
   signals:
@@ -48,7 +48,7 @@ class ChannelStrip final : public Node
 
   public:
     QList<Node*> m_channels;
-    std::atomic<double> m_outputVolume = 0.7f;
+    std::atomic<float> m_outputVolume = 0.7f;
 
     unsigned int m_bufferSize = 4096;
 };

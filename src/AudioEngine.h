@@ -15,7 +15,7 @@ class QAction;
 class QQuickView;
 
 
-class AudioEngine final : public QObject
+class AudioEngine final : public QObject, public BaseHost
 {
     Q_OBJECT
     Q_PROPERTY(PluginManager* pluginManager READ pluginManager CONSTANT)
@@ -55,10 +55,20 @@ class AudioEngine final : public QObject
 
     [[nodiscard]] QUndoStack& undoStack() const { return *m_undoStack; }
 
-    uint64_t currentSample = 0;
+
+    [[nodiscard]] bool threadCheckIsMainThread() const noexcept override;
+    [[nodiscard]] bool threadCheckIsAudioThread() const noexcept override;
+
+
+    std::atomic<bool> m_isPlaying = false;
+    int64_t currentSample = 0;
+    double beatsPerBuffer = 0.0;
+    double songPosBeats = 0.0;
 
 
   public slots:
+    void stop();
+
     void addNewChannelStrip();
     void unload(Node* pluginToUnload);
     void undo() const;
@@ -94,10 +104,72 @@ class AudioEngine final : public QObject
     int m_inputChannelCount = 0;
     int m_outputChannelCount = 0;
 
+    clap_process m_process{};
+
     ChannelStrip* m_rootNode = nullptr;
 
     QUndoStack* m_undoStack = nullptr;
     double m_gestureInitialValue = 0.0;
 
     RecursiveFileSystemWatcher m_pluginWatcher;
+
+
+
+    bool implementsAudioPorts() const noexcept override { return true; }
+    bool audioPortsIsRescanFlagSupported(uint32_t /*flag*/) noexcept override { return false; }
+    void audioPortsRescan(uint32_t /*flags*/) noexcept override {}
+
+    // clap_host
+    void requestRestart() noexcept override {}
+    void requestProcess() noexcept override {}
+    void requestCallback() noexcept override {}
+
+    // // clap_host_gui
+    bool implementsGui() const noexcept override { return true; }
+    // void guiResizeHintsChanged() noexcept override;
+    bool guiRequestResize(uint32_t width, uint32_t height) noexcept override;
+    // bool guiRequestShow() noexcept override;
+    // bool guiRequestHide() noexcept override;
+    // void guiClosed(bool wasDestroyed) noexcept override;
+
+    // // clap_host_log
+    bool implementsLog() const noexcept override { return true; }
+    void logLog(clap_log_severity severity, const char* message) const noexcept override;
+
+    // clap_host_params
+    bool implementsParams() const noexcept override { return true; }
+    void paramsRescan(clap_param_rescan_flags /*flags*/) noexcept override {}
+    void paramsClear(clap_id /*paramId*/, clap_param_clear_flags /*flags*/) noexcept override {}
+    void paramsRequestFlush() noexcept override {}
+
+    // // clap_host_posix_fd_support
+    // bool implementsPosixFdSupport() const noexcept override { return true; }
+    // bool posixFdSupportRegisterFd(int fd, clap_posix_fd_flags_t flags) noexcept override;
+    // bool posixFdSupportModifyFd(int fd, clap_posix_fd_flags_t flags) noexcept override;
+    // bool posixFdSupportUnregisterFd(int fd) noexcept override;
+
+    // // clap_host_remote_controls
+    // bool implementsRemoteControls() const noexcept override { return true; }
+    // void remoteControlsChanged() noexcept override;
+    // void remoteControlsSuggestPage(clap_id pageId) noexcept override;
+
+    // // clap_host_state
+    bool implementsState() const noexcept override { return true; }
+    // void stateMarkDirty() noexcept override;
+
+    // // clap_host_timer_support
+    // bool implementsTimerSupport() const noexcept override { return true; }
+    // bool timerSupportRegisterTimer(uint32_t periodMs, clap_id *timerId) noexcept override;
+    // bool timerSupportUnregisterTimer(clap_id timerId) noexcept override;
+
+    // bool implementsTail() const noexcept override { return true; }
+    // void tailChanged() noexcept override;
+
+    // // clap_host_thread_check
+    // // bool threadCheckIsMainThread() const noexcept override;
+    // // bool threadCheckIsAudioThread() const noexcept override;
+
+    // // clap_host_thread_pool
+    // bool implementsThreadPool() const noexcept override { return true; }
+    // bool threadPoolRequestExec(uint32_t numTasks) noexcept override;
 };

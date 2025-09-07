@@ -100,6 +100,25 @@ WindowContainer
                 onClicked: audioEngine.isPlaying = !audioEngine.isPlaying
             }
 
+            O.Button
+            {
+                id: stop
+
+                width: 32
+                height: 26
+                textVerticalOffset: -0.5
+                textHorizontalOffset: 1
+
+                roundLeft: false
+                roundRight: false
+
+                text: "\u23F9"
+                font.pointSize: 20
+
+                enabled: audioEngine.isActivated
+                onClicked: audioEngine.stop()
+            }
+
             O.BpmDisplay
             {}
         }

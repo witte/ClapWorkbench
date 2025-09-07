@@ -14,15 +14,23 @@
 
 
 AudioEngine* inst_ = nullptr;
+enum class ThreadType
+{
+    Unknown,
+    MainThread,
+    AudioThread,
+};
+thread_local auto threadType = ThreadType::Unknown;
 
 AudioEngine* AudioEngine::instance()
 {
     return inst_;
 }
 
-AudioEngine::AudioEngine(QObject* parent) : QObject{parent}
+AudioEngine::AudioEngine(QObject* parent) : QObject{parent}, BaseHost("Clap Workbench", "witte", "io.github.witte", "0.0.1")
 {
     inst_ = this;
+    threadType = ThreadType::MainThread;
 
     m_rootNode = dynamic_cast<ChannelStrip*>(Node::create(nullptr, { {"type", "ChannelStrip"}}));
 
@@ -146,6 +154,15 @@ void AudioEngine::pause()
 
     curStatus.status = S::Stopped;
     m_status.store(curStatus);
+    m_isPlaying = false;
+    emit isPlayingChanged();
+}
+
+void AudioEngine::stop()
+{
+    setIsPlaying(false);
+    currentSample = 0;
+    songPosBeats = 0.0;
 }
 
 void AudioEngine::loadSession(const QString& path)
@@ -160,6 +177,11 @@ void AudioEngine::loadSession(const QString& path)
         return;
     }
 
+    auto oldStatus = m_status.load();
+    if (oldStatus.status >= S::Stopped)
+        oldStatus.status = S::Stopped;
+    m_status.store(oldStatus);
+
     const auto jsonData = file.readAll();
     const auto jsonDoc = QJsonDocument::fromJson(jsonData);
 
@@ -169,6 +191,12 @@ void AudioEngine::loadSession(const QString& path)
     {
         qWarning() << "could not load session:" << path;
         return;
+    }
+
+    if (oldStatus.status >= S::Stopped)
+    {
+        m_rootNode->setPorts(2, nullptr, 2, nullptr);
+        m_rootNode->activate(m_sampleRate, static_cast<int>(m_bufferSize));
     }
 
     emit rootNodeChanged();
@@ -240,14 +268,14 @@ void AudioEngine::setIsActivated(const bool newIsActivated)
 
 bool AudioEngine::isPlaying() const
 {
-    return m_status.load().status >= S::Starting && m_status.load().status <= S::Running;
-
+    // return m_status.load().status >= S::Starting && m_status.load().status <= S::Running;
+    return m_isPlaying;
 }
 
 void AudioEngine::setIsPlaying(const bool newIsPlaying)
 {
     auto status = m_status.load();
-    if (newIsPlaying == (status.status == S::Running))
+    if (newIsPlaying == m_isPlaying)
         return;
 
     if (newIsPlaying)
@@ -255,6 +283,7 @@ void AudioEngine::setIsPlaying(const bool newIsPlaying)
     else
         status.status = S::StopRequested;
 
+    m_isPlaying = newIsPlaying;
 
     m_status.store(status);
     emit isPlayingChanged();
@@ -270,6 +299,16 @@ void AudioEngine::setBpm(const double newBpm)
     m_bpm = newBpm;
 
     emit bpmChanged();
+}
+
+bool AudioEngine::threadCheckIsMainThread() const noexcept
+{
+    return threadType == ThreadType::MainThread;
+}
+
+bool AudioEngine::threadCheckIsAudioThread() const noexcept
+{
+    return threadType != ThreadType::MainThread;
 }
 
 void AudioEngine::undo() const { m_undoStack->undo(); }
@@ -317,6 +356,9 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         engine->m_status.store(status);
     }
 
+    const auto samplesPerBeat = engine->m_sampleRate * (60.0 / engine->m_bpm);
+    engine->beatsPerBuffer = engine->m_bufferSize / samplesPerBeat;
+
     if (status.status == S::Starting)
     {
         for (unsigned int i = 0; i < frameCount; ++i)
@@ -325,8 +367,7 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
             out[2 * i + 1] = 0.0f;
         }
 
-        if (engine->m_rootNode->status.load().status != S::Running)
-            engine->m_rootNode->startProcessing();
+        engine->m_rootNode->startProcessing();
 
         status.status = S::Running;
         engine->m_status.store(status);
@@ -353,7 +394,42 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         }
     }
 
-    engine->m_rootNode->process();
+    auto& m_process = engine->m_process;
+
+    clap_event_transport transport_event = {};
+    transport_event.header.size = sizeof(clap_event_transport);
+    transport_event.header.time = 0;
+    transport_event.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+    transport_event.header.type = CLAP_EVENT_TRANSPORT;
+    transport_event.header.flags = 0;
+
+    transport_event.flags = CLAP_TRANSPORT_HAS_TEMPO |
+                            CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
+
+    if (engine->isPlaying())
+        transport_event.flags |= CLAP_TRANSPORT_IS_PLAYING;
+
+    m_process.frames_count = engine->m_bufferSize;
+
+    transport_event.song_pos_beats =
+        static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * engine->songPosBeats));
+    transport_event.song_pos_seconds = engine->currentSample / static_cast<int64_t>(engine->m_sampleRate);
+
+    transport_event.tempo = engine->m_bpm;
+    transport_event.tempo_inc = 0.0;
+
+    m_process.transport = &transport_event;
+
+    // m_process.in_events = m_evIn.clapInputEvents();
+    // m_process.out_events = m_evOut.clapOutputEvents();
+
+    // m_process.audio_inputs = &m_audioIn;
+    m_process.audio_inputs_count = 1;
+    // m_process.audio_outputs = &m_audioOut;
+    m_process.audio_outputs_count = 1;
+
+
+    engine->m_rootNode->process(engine->m_process);
 
     bool isSilent = true;
     for (unsigned int i = 0; i < frameCount; ++i)
@@ -397,5 +473,19 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
         engine->m_rootNode->stopProcessing();
     }
 
+    if (status.status == S::Running)
+        engine->songPosBeats += engine->beatsPerBuffer;
+
     return 0;
+}
+
+bool AudioEngine::guiRequestResize(uint32_t, uint32_t) noexcept
+{
+    return false;
+    // return Host<clap::helpers::MisbehaviourHandler::Terminate, clap::helpers::CheckingLevel::Maximal>::guiRequestResize(
+    //     width, height);
+}
+void AudioEngine::logLog(clap_log_severity severity, const char* message) const noexcept
+{
+    qDebug() << severity << ":" << message;
 }

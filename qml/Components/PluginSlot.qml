@@ -21,10 +21,9 @@ NodeGui
 
     Item
     {
-        property double buttonWidth: width / (control.node.hasNativeGUI? 5 : 4)
+        property double buttonWidth: width / 5
 
         anchors.fill: parent
-        // anchors.leftMargin: btnPinToMainWindow.width
         anchors.bottomMargin: -1
 
         O.Button
@@ -51,8 +50,6 @@ NodeGui
 
                 roundRight: false
                 enabled: false
-
-                visible: control.node.hasNativeGUI
 
                 text: "\u2190"
 
@@ -93,7 +90,7 @@ NodeGui
 
                 text: "\ue900"
 
-                checked: control.node? control.node.isFloatingWindowOpen : false
+                checked: control.node? control.node.isFloatingWindowOpen? control.node.isFloatingWindowOpen : false : false
 
                 onClicked:
                 {

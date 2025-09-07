@@ -87,7 +87,7 @@ class PluginHost final : public Node, public BaseHost
     void processNoteOff(int sampleOffset, int channel, int key, int velocity);
     void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data) override;
     void outputRawMidi(int sampleOffset, const std::vector<unsigned char>& data);
-    void process() override;
+    void process(const clap_process& process) override;
 
     [[nodiscard]] bool threadCheckIsMainThread() const noexcept override;
     [[nodiscard]] bool threadCheckIsAudioThread() const noexcept override;
@@ -143,9 +143,9 @@ class PluginHost final : public Node, public BaseHost
     clap_audio_buffer m_audioOut = {};
     int32_t m_blockSize = 0;
 
-    double m_samplesPerBeat = 60.0 / 120.0;
-    double m_songPosBeats = 0.0;
-    uint64_t m_currentSample = 0;
+    // double m_samplesPerBeat = 60.0 / 120.0;
+    // double m_songPosBeats = 0.0;
+    // uint64_t m_currentSample = 0;
 
 
     void requestRestart() noexcept override {};

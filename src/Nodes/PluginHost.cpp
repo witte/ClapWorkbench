@@ -13,6 +13,9 @@
 #include "Utils.h"
 
 
+template class clap::helpers::Host<PluginHost_MH, PluginHost_CL>;
+template class clap::helpers::PluginProxy<PluginHost_MH, PluginHost_CL>;
+
 enum class ThreadType
 {
     Unknown,
@@ -41,9 +44,6 @@ inline clap_event_param_value buildParameterValueChangeEvent(const clap_id key, 
 
     return event;
 }
-
-template class clap::helpers::Host<PluginHost_MH, PluginHost_CL>;
-template class clap::helpers::PluginProxy<PluginHost_MH, PluginHost_CL>;
 
 
 PluginHost::PluginHost(Node* parent)
@@ -190,8 +190,7 @@ void PluginHost::activate(const int32_t sample_rate, const int32_t blockSize)
     m_sampleStep = 1.0 / m_sampleRate;
     m_blockSize = blockSize;
 
-    m_songPosBeats = 0.0;
-    m_currentSample = 0;
+    // m_currentSample = 0;
 
     curStatus.status = S::Stopped;
     status.store(curStatus);
@@ -214,12 +213,16 @@ void PluginHost::startProcessing()
 {
     Node::startProcessing();
 
+    auto curStatus = status.load();
+
+    if (curStatus.status == S::Running)
+        return;
+
     if (!m_plugin)
         return;
 
     m_plugin->startProcessing();
 
-    auto curStatus = status.load();
     curStatus.status = S::Running;
     status.store(curStatus);
 }
@@ -325,7 +328,7 @@ void PluginHost::outputRawMidi(const int sampleOffset, const std::vector<unsigne
     m_evIn.push(&ev.header);
 }
 
-void PluginHost::process()
+void PluginHost::process(const clap_process& process)
 {
     threadType = ThreadType::AudioThread;
     if (!m_plugin || m_blockSize == 0)
@@ -339,6 +342,7 @@ void PluginHost::process()
     else if (curStatus.status != S::Running || curStatus.isBypassed)
     {
         m_evIn.clear();
+        m_evOut.clear();
         return;
     }
 
@@ -355,13 +359,11 @@ void PluginHost::process()
     if (AudioEngine::instance()->isPlaying())
         transport_event.flags |= CLAP_TRANSPORT_IS_PLAYING;
 
-    m_samplesPerBeat = m_sampleRate * (60.0 / AudioEngine::instance()->bpm());
-
-    const double somethingElse = m_blockSize / m_samplesPerBeat;
     m_process.frames_count = m_blockSize;
 
-    transport_event.song_pos_beats = static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * m_songPosBeats));
-    transport_event.song_pos_seconds = m_currentSample / m_sampleRate;
+    transport_event.song_pos_beats =
+        static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * AudioEngine::instance()->songPosBeats));
+    transport_event.song_pos_seconds = AudioEngine::instance()->currentSample / m_sampleRate;
 
     transport_event.tempo = AudioEngine::instance()->bpm();
     transport_event.tempo_inc = 0.0;
@@ -423,12 +425,6 @@ void PluginHost::process()
             default:
                 break;
         }
-    }
-
-    if (AudioEngine::instance()->isPlaying())
-    {
-        m_currentSample += m_blockSize;
-        m_songPosBeats += somethingElse;
     }
 
     m_evIn.clear();

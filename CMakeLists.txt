@@ -87,12 +87,13 @@ qt_add_qml_module(${PROJECT_NAME}
 
 qt_import_qml_plugins(${PROJECT_NAME})
 
-target_include_directories(${PROJECT_NAME} PUBLIC "src" "src/Components" "src/Nodes" ${CMAKE_BINARY_DIR})
+target_include_directories(${PROJECT_NAME} PUBLIC "src" "src/Components" "src/Nodes" ${CMAKE_BINARY_DIR} build/_deps/midifile-src/include)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     RtMidi::rtmidi
     RtAudio::rtaudio
     Qt6::Quick
+    midifile
 )
 
 if (APPLE)

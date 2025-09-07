@@ -90,7 +90,7 @@ void ChannelStrip::processNoteRawMidi(const int sampleOffset, const std::vector<
         plugin->processNoteRawMidi(sampleOffset, data);
 }
 
-void ChannelStrip::process()
+void ChannelStrip::process(const clap_process& process)
 {
     std::memset(buffer[0], 0, m_bufferSize * sizeof(float));
     std::memset(buffer[1], 0, m_bufferSize * sizeof(float));
@@ -110,7 +110,7 @@ void ChannelStrip::process()
 
     for (auto* node : m_channels)
     {
-        node->process();
+        node->process(process);
 
         for (unsigned int i = 0; i < m_bufferSize; ++i)
         {
@@ -134,7 +134,7 @@ void ChannelStrip::process()
             }
         }
 
-        plugin->process();
+        plugin->process(process);
 
         if (plugin->m_process.out_events)
             lastPluginEventsOut = static_cast<clap::helpers::EventList*>(plugin->m_process.out_events->ctx);
@@ -210,12 +210,12 @@ void ChannelStrip::loadState(const QJsonObject& stateToLoad)
     emit nodesChanged();
 }
 
-double ChannelStrip::outputVolume() const
+float ChannelStrip::outputVolume() const
 {
     return m_outputVolume.load();
 }
 
-void ChannelStrip::setOutputVolume(const double newOutputVolume)
+void ChannelStrip::setOutputVolume(const float newOutputVolume)
 {
     if (qFuzzyCompare(newOutputVolume, m_outputVolume))
         return;

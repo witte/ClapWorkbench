@@ -77,6 +77,8 @@
 
 
 DONE:
+- MidiPlayer leaves stuck notes when bypassed (move MidiPlayer into ClapWorkbench?)
+- crash when the engine is activated and the user loads a new session and plays it
 - fix: activating the engine for the second time breaks it
 - RECURSIVE CHANNELSTRIPS
 - add channelStrip name

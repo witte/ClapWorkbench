@@ -55,8 +55,8 @@ class Node : public QObject
     [[nodiscard]] QString name() const;
     void setName(const QString& name);
 
-    [[nodiscard]] bool isByPassed() const;
-    void setIsByPassed(bool newValue);
+    [[nodiscard]] virtual bool isByPassed() const;
+    virtual void setIsByPassed(bool newValue);
 
     [[nodiscard]] QList<Node*> nodes() const;
     void clearNodes();
@@ -69,7 +69,7 @@ class Node : public QObject
     virtual void stopProcessing();
 
     virtual void processNoteRawMidi(int sampleOffset, const std::vector<unsigned char>& data) = 0;
-    virtual void process() = 0;
+    virtual void process(const clap_process& process) = 0;
 
     virtual QJsonObject getState() const = 0;
     virtual void loadState(const QJsonObject& stateToLoad) = 0;
