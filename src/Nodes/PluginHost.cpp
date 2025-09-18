@@ -347,28 +347,10 @@ void PluginHost::process(const clap_process& process)
     }
 
     clap_event_transport transport_event = {};
-    transport_event.header.size = sizeof(clap_event_transport);
-    transport_event.header.time = 0;
-    transport_event.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
-    transport_event.header.type = CLAP_EVENT_TRANSPORT;
-    transport_event.header.flags = 0;
-
-    transport_event.flags = CLAP_TRANSPORT_HAS_TEMPO |
-                            CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
-
-    if (AudioEngine::instance()->isPlaying())
-        transport_event.flags |= CLAP_TRANSPORT_IS_PLAYING;
+    std::memcpy(&transport_event, process.transport, sizeof(clap_event_transport));
+    m_process.transport = &transport_event;
 
     m_process.frames_count = m_blockSize;
-
-    transport_event.song_pos_beats =
-        static_cast<clap_beattime>(std::round(CLAP_BEATTIME_FACTOR * AudioEngine::instance()->songPosBeats));
-    transport_event.song_pos_seconds = AudioEngine::instance()->currentSample / m_sampleRate;
-
-    transport_event.tempo = AudioEngine::instance()->bpm();
-    transport_event.tempo_inc = 0.0;
-
-    m_process.transport = &transport_event;
 
     m_process.in_events = m_evIn.clapInputEvents();
     m_process.out_events = m_evOut.clapOutputEvents();
@@ -425,6 +407,11 @@ void PluginHost::process(const clap_process& process)
             default:
                 break;
         }
+    }
+
+    if (status.load().isBypassed)
+    {
+        m_evOut.clear();
     }
 
     m_evIn.clear();
@@ -514,6 +501,9 @@ void PluginHost::destroyGuiWindow()
 
 void PluginHost::loadPluginState(const QString& stateAsBase64)
 {
+    if (stateAsBase64.isEmpty())
+        return;
+
     const QByteArray stateData = QByteArray::fromBase64(stateAsBase64.toUtf8());
 
     if (!m_plugin->canUseState())

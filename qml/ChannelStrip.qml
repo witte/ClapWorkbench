@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
-import ClapWorkbench
+import Nodes 1.0
 import "Components" as O
 
 
@@ -106,28 +106,89 @@ NodeGui
 
             focusPolicy: Qt.NoFocus
 
-            O.ReorderableListView
+            Column
             {
                 id: pluginSlots
-
-                width: parent.width
+                width: 151
                 height: 260
 
-                model: node.nodes
-                node: control.node
-
-                delegate: O.PluginSlot
+                Repeater
                 {
-                    channelStrip: control.node
-                    width: pluginSlots.width
-                    height: 24
-                }
+                    model: control.node.nodes
 
-                onItemsReordered: (fromIndex, toIndex) =>
-                {
-                    control.node.reorder(fromIndex, toIndex)
+                    // delegate: Rectangle
+                    // {
+                    //     anchors.margins: 2
+                    //     // channelStrip: control.node
+                    //     width: 151
+                    //     height: 24
+                    //
+                    //     color: "#ff0000"
+                    //
+                    //     Rectangle {
+                    //         anchors.fill: parent
+                    //         anchors.margins: 2
+                    //
+                    //         color: "#00ff00"
+                    //     }
+                    //
+                    //     Component.onCompleted: console.log(`node: `)
+                    // }
+
+                    delegate: DelegateChooser
+                    {
+                        id: nodeSlotChooser
+                        role: "type"
+
+                        DelegateChoice
+                        {
+                            roleValue: 2
+                            delegate: O.PluginSlot
+                            {
+                                node: modelData
+
+                                channelStrip: control.node
+                                width: pluginSlots.width
+                                height: 24
+                            }
+                        }
+
+                        DelegateChoice
+                        {
+                            roleValue: 3
+                            delegate: O.MidiFilePlayer
+                            {
+                                node: modelData
+                                Component.onCompleted: console.log(`node: ${node}`)
+                            }
+                        }
+                    }
                 }
             }
+
+
+            // O.ReorderableListView
+            // {
+            //     id: pluginSlots
+            //
+            //     width: parent.width
+            //     height: 260
+            //
+            //     model: node.nodes
+            //     node: control.node
+            //
+            //     delegate: O.PluginSlot
+            //     {
+            //         channelStrip: control.node
+            //         width: pluginSlots.width
+            //         height: 24
+            //     }
+            //
+            //     onItemsReordered: (fromIndex, toIndex) =>
+            //     {
+            //         control.node.reorder(fromIndex, toIndex)
+            //     }
+            // }
 
             O.LightButton
             {

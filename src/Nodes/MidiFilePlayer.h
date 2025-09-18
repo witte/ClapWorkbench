@@ -1,7 +1,7 @@
 #pragma once
 #include "Node.h"
 #include "PluginHost.h"
-#include <MidiFile.h>
+// #include <MidiFile.h>
 
 
 class MidiFilePlayer : public Node
@@ -43,6 +43,14 @@ class MidiFilePlayer : public Node
 
 
   public:
+    struct Event
+    {
+        double position;
+        std::array<std::uint8_t, 3> msg;
+    };
+
+    void setPlayHeadPosition(double positionInBeats);
+
     std::atomic<Status> m_status;
     std::atomic<float> m_outputVolume = 0.7f;
 
@@ -51,20 +59,34 @@ class MidiFilePlayer : public Node
 
     QString m_filePath;
 
-    unsigned int m_bufferSize = 4096;
+    // unsigned int m_bufferSize = 4096;
 
-    smf::MidiFile midifile;
-    double m_sampleRate = 48000.0;
-    double m_latestLoopBeginning = 0.0;
-    double m_tpq = 0.0;
-    double m_fileLengthInSeconds = 0.0;
-    double m_fileLengthInTicks = 0.0;
-    uint64_t m_currentSample = 0;
-    int m_currentEventIndex = 0;
+    std::vector<Event> m_events;
+    double m_sampleRate = 48000;
+    int m_bufferSize = 4800;
+
+    double m_bpm = 120;
+    double m_secondsPerBeat = (60 / m_bpm);
+
+    double m_lengthInBeats = 0.0;
+    int m_playHeadPositionInSamples = 0;
+    double m_playHeadPositionInBeats = 0.0;
+    unsigned long m_nextEventIndex = 0;
+
+    // smf::MidiFile midifile;
+    // double m_sampleRate = 48000.0;
+    // double m_latestLoopBeginning = 0.0;
+    // double m_tpq = 0.0;
+    // double m_currentTick = 0.0;
+    // double m_fileLengthInSeconds = 0.0;
+    // double m_fileLengthInTicks = 0.0;
+    // uint64_t m_currentSample = 0;
+    // int m_currentEventIndex = 0;
     bool m_lastIsPlaying = false;
     bool m_isStarting = false;
     bool m_shouldStop = false;
+
     std::bitset<128> activeNotes;
 
-    void sendEvent(const clap_process* process, uint32_t sampleOffset, std::array<uint8_t, 3> message, bool shouldPrint = true);
+    void sendEvent(const clap_process* process, uint32_t sampleOffset, std::array<uint8_t, 3> message, bool shouldPrint = false);
 };

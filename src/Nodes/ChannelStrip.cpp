@@ -276,38 +276,59 @@ void ChannelStrip::removeNode(Node* nodeToRemove, const QString&)
     });
 }
 
-void ChannelStrip::load(PluginHost* plugin, const QString& path, const int pluginIndex)
+void ChannelStrip::load(Node* plugin, const QString& path, const int pluginIndex)
 {
     if (plugin)
         plugin->setIsByPassed(true);
 
-    PluginHost* pluginToReload = plugin;
+    Node* nodeToReload = plugin;
 
-    if (pluginToReload == nullptr)
+    if (path.startsWith(":/"))
     {
-        pluginToReload = new PluginHost{this};
-        m_nodes.push_back(pluginToReload);
+        if (nodeToReload == nullptr)
+        {
+            nodeToReload = Node::create(nullptr, { {"type", "MidiFilePlayer"}});
+            m_nodes.push_back(nodeToReload);
+        }
     }
-
-    auto* m_pluginManager = PluginManager::instance();
-
-    m_pluginManager->load(*pluginToReload, path, pluginIndex);
-
-    if (status.load().status >= S::Stopped)
+    else
     {
-        pluginToReload->setPorts(2, buffer, 2, buffer);
-        pluginToReload->activate(48000, static_cast<int>(m_bufferSize));
+        int index = m_nodes.indexOf(plugin);
 
-        auto tmpStatus = status.load();
-        tmpStatus.status = S::Starting;
-        pluginToReload->status.store(tmpStatus);
+        auto* newPlugin = dynamic_cast<PluginHost*>(Node::create(this, {
+            { "type", "PluginHost" },
+            { "path", path },
+            { "index", pluginIndex},
+            { "stateData", "" },
+            { "isBypassed", false }
+        }));
+
+        if (plugin == nullptr)
+        {
+            m_nodes.push_back(newPlugin);
+        }
+        else
+        {
+            m_nodes[index] = newPlugin;
+            delete plugin;
+        }
+
+
+        if (status.load().status >= S::Stopped)
+        {
+            newPlugin->setPorts(2, buffer, 2, buffer);
+            newPlugin->activate(48000, static_cast<int>(m_bufferSize));
+
+            auto tmpStatus = status.load();
+            tmpStatus.status = S::Starting;
+            newPlugin->status.store(tmpStatus);
+        }
+
+        emit newPlugin->nameChanged();
+        // emit plugin->hasNativeGUIChanged();
     }
-
-    pluginToReload->setIsByPassed(false);
 
     emit nodesChanged();
-    emit pluginToReload->nameChanged();
-    emit pluginToReload->hasNativeGUIChanged();
 }
 
 void ChannelStrip::reorder(const int from, const int to)

@@ -10,10 +10,13 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QSettings>
+#include "AppInfo.h"
 #include "Utils.h"
 #include "Nodes/PluginHost.h"
 #include "Components/PluginQuickView.h"
+#include "ParameterGui.h"
 #include "NodeGui.h"
+#include "MidiFilePlayerGui.h"
 
 
 QString getViewTitleFromSessionName(const QString& filePath)
@@ -35,6 +38,14 @@ App* App::instance()
 App::App(int& argc, char** argv) : QGuiApplication(argc, argv)
 {
     m_instance = this;
+
+    qmlRegisterType<NodeGui>("Nodes", 1, 0, "NodeGui");
+    qmlRegisterType<MidiFilePlayerGui>("Nodes", 1, 0, "MidiFilePlayerGui");
+    // qmlRegisterType<ParameterGui>("Nodes", 1, 0, "ParameterGui");
+
+    m_fileSystemWatcher.addPath(AppInfo::qmlFolderPath);
+    connect(&m_fileSystemWatcher, &RecursiveFileSystemWatcher::directoryChanged,
+        this, &App::reloadQml);
 
     connect(&m_qmlEngine, &QQmlApplicationEngine::objectCreationFailed,
         this, []() { exit(-1); },
@@ -69,7 +80,7 @@ App::App(int& argc, char** argv) : QGuiApplication(argc, argv)
     m_qmlEngine.rootContext()->setContextProperty("app", this);
     m_qmlEngine.rootContext()->setContextProperty("audioEngine", &m_audioEngine);
 
-    m_mainView.loadFromModule("ClapWorkbench", "Main");
+    reloadQml();
 
     connect(&m_mainView, &QQuickView::closing, this, []() { exit(); });
 
@@ -146,7 +157,11 @@ void App::openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto)
         { "channelStrip", QVariant::fromValue(node) },
         { "plugin", QVariant::fromValue(pluginHostToLoadInto) }
     });
-    pluginBrowserView->loadFromModule("ClapWorkbench", "PluginBrowserWindow");
+
+    QString browserFilePath = AppInfo::qmlFolderPath;
+    browserFilePath += "/Components/PluginBrowserWindow.qml";
+
+    pluginBrowserView->setSource(browserFilePath);
     pluginBrowserView->show();
 
     connect(pluginBrowserView, &QQuickView::closing, this, [pluginBrowserView]()
@@ -161,6 +176,17 @@ void App::openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto)
 
         pluginBrowserView->close();
     }, Qt::SingleShotConnection);
+}
+
+void App::reloadQml()
+{
+    m_mainView.setSource(QUrl());
+    m_qmlEngine.clearComponentCache();
+
+    QString mainComponentFilePath = AppInfo::qmlFolderPath;
+    mainComponentFilePath += "/Main.qml";
+
+    m_mainView.setSource(QUrl(mainComponentFilePath));
 }
 
 bool App::notify(QObject* object, QEvent* event)

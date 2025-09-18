@@ -1,21 +1,26 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
-import ClapWorkbench
+import Nodes 1.0
 
 
-Rectangle
+MidiFilePlayerGui
 {
     id: control
 
-    property QtObject node
+    width: parent.width
+    height: 24
 
-    width: 91
-    height: parent.height
+    Button
+    {
+        width: 24
+        height: 24
 
-    color: "#ac2929"
-    border.color: "#30373f"
-    border.width: 1
+        visible: control.containsMouse
+
+        // opacity: control.node?.isByPassed? 0.4 : 1
+        onPressed: openMidiFileFileDialog.open()
+    }
 
     TextInput
     {
@@ -33,13 +38,13 @@ Rectangle
         onEditingFinished: node.name = text
     }
 
-    Text
+    FileDialog
     {
-        anchors.centerIn: parent
+        id: openMidiFileFileDialog
 
-        color: "#dddddd"
-        font.pointSize: 38
+        nameFilters: ["Midi files (*.mid)"]
+        fileMode: FileDialog.OpenFile
 
-        text: "[WIP]"
+        onAccepted: control.node.filePath = selectedFile
     }
 }

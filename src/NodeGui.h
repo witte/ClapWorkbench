@@ -9,9 +9,15 @@ class NodeGui : public QQuickItem
     Q_PROPERTY(Node* node READ node WRITE setNode NOTIFY nodeChanged)
     Q_PROPERTY(bool containsMouse READ containsMouse WRITE setContainsMouse NOTIFY containsMouseChanged)
     Q_PROPERTY(QString placementInfo READ placementInfo WRITE setPlacementInfo)
-    QML_ELEMENT
 
   public:
+    enum class GuiType
+    {
+        Generic,
+        Native,
+    };
+    Q_ENUM(GuiType)
+
     static NodeGui* hoveredNodeGui;
     static QPointF pos;
 
@@ -40,7 +46,7 @@ class NodeGui : public QQuickItem
     void containsMouseChanged();
 
 
-  private:
+  protected:
     Node* m_node = nullptr;
     bool m_containsMouse = false;
     QString m_placementInfo;

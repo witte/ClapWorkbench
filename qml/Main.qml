@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window 2.2
 import QtQuick.Dialogs
-import ClapWorkbench
+import Nodes 1.0
 import "./Components" as O
 
 

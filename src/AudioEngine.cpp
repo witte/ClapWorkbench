@@ -1,4 +1,6 @@
 #include "AudioEngine.h"
+#include <rtaudio/RtAudio.h>
+#include <rtmidi/RtMidi.h>
 #include <QAction>
 #include <QFile>
 #include <QJsonArray>
@@ -7,8 +9,6 @@
 #include <QQuickView>
 #include <QTimer>
 #include <QUndoStack>
-#include <rtaudio/RtAudio.h>
-#include <rtmidi/RtMidi.h>
 #include "Nodes/ChannelStrip.h"
 #include "Nodes/PluginHost.h"
 

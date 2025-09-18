@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import ClapWorkbench
+import Nodes 1.0
 import "Components" as O
 
 

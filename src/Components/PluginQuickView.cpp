@@ -1,6 +1,7 @@
 #include "PluginQuickView.h"
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
+#include "AppInfo.h"
 #include "Nodes/PluginHost.h"
 
 
@@ -13,7 +14,9 @@ PluginQuickView::PluginQuickView(QQmlApplicationEngine& engine, PluginHost& plug
     setFlags(flags() | Qt::FramelessWindowHint | Qt::Window | Qt::WindowStaysOnTopHint);
     setResizeMode(ResizeMode::SizeRootObjectToView);
 
-    loadFromModule("ClapWorkbench", "PluginGUI");
+    QString path = AppInfo::qmlFolderPath;
+    path += "/Components/PluginGUI.qml";
+    setSource(QUrl(path));
 
     QQuickItem* rootItem = rootObject();
     if (!rootItem)

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window 2.2
-import ClapWorkbench
+import Nodes 1.0
 import "." as O
 
 
@@ -10,9 +10,6 @@ NodeGui
     id: control
 
     property QtObject channelStrip
-    property QtObject modelData
-
-    node: modelData
     placementInfo: "pluginsList"
 
     property int buttonHeight: height + 1

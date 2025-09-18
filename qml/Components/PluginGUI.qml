@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window 2.2
 import QtQuick.Dialogs
-import ClapWorkbench
+import Nodes 1.0
 import "." as O
 
 
@@ -40,6 +40,21 @@ Rectangle
     O.LightButton
     {
         x: 3
+        y: 3
+
+        text: "x"
+
+        textVerticalOffset: -1
+        font.family: "icons"
+        font.pointSize: 20
+        font.weight: Font.Bold
+
+        onClicked: Window.window.close()
+    }
+
+    O.LightButton
+    {
+        x: 32
         y: 3
 
         text: "\u2315"
@@ -119,8 +134,8 @@ Rectangle
 
         switch (control.guiType)
         {
-            case Ocp.GuiType.Generic: newSource = "GenericPluginGUI.qml"; break
-            case Ocp.GuiType.Native:  newSource = "NativePluginGUI.qml" ; break
+            case NodeGui.Generic: newSource = "GenericPluginGUI.qml"; break
+            case NodeGui.Native:  newSource = "NativePluginGUI.qml" ; break
         }
 
         componentLoader.setSource(newSource, { "plugin": control.plugin })
@@ -134,13 +149,15 @@ Rectangle
             return
         }
 
-        control.guiType = control.plugin.hasNativeGUI? Ocp.GuiType.Native : Ocp.GuiType.Generic
+        // control.guiType = control.plugin.hasNativeGUI? Ocp.GuiType.Native : Ocp.GuiType.Generic
+        control.guiType = control.plugin.hasNativeGUI? NodeGui.Native : NodeGui.Generic
         updateLoader()
     }
 
     function switchGuiType()
     {
-        control.guiType = control.guiType === Ocp.GuiType.Native? Ocp.GuiType.Generic : Ocp.GuiType.Native
+        // control.guiType = control.guiType === Ocp.GuiType.Native? Ocp.GuiType.Generic : Ocp.GuiType.Native
+        control.guiType = control.guiType === NodeGui.Native? NodeGui.Generic : NodeGui.Native
         updateLoader()
     }
 }

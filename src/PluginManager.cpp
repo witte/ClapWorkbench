@@ -285,6 +285,18 @@ void PluginManager::scanPluginPaths()
 {
     m_availablePluginsList.clear();
 
+    {
+        PluginInfo info;
+        info.setPath(":/MidiFilePlayer");
+        info.setIndex(0);
+
+        info.setName("MidiFilePlayer");
+        info.setVendor("ClapWorkbench");
+        info.setVersion("0.0.1");
+
+        m_availablePluginsList.push_back(info);
+    }
+
     auto addPluginsToList = [](QList<PluginInfo>& list, PluginLibrary& library) -> void
     {
         const auto descriptors = library.getAllPluginDescriptors();

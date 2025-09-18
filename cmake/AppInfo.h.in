@@ -1,0 +1,10 @@
+#pragma once
+
+namespace AppInfo
+{
+
+static constexpr const char* version = "@PROJECT_VERSION@";
+static constexpr const char* srcFolderPath = "@CMAKE_SOURCE_DIR@";
+static constexpr const char* qmlFolderPath = "@CMAKE_SOURCE_DIR@/qml";
+
+}

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
-import ClapWorkbench
+import Nodes 1.0
 import "." as O
 
 

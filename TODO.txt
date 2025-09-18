@@ -1,7 +1,19 @@
 # Just a very rough list of features I'd like to have, in no particular order:
 
+
+- Refactor MidiFilePlayer based on PoC:
+  - use midilib instead
+  - ignore every midi message that is not 3 bytes
+  - put messages into vector
+
+- MidiFilePlayer should iterate through its notes and calculate their positions instead
+    of increasing sample by sample in the loop
+- MidiFilePlayer should manage its active voices instead of sending 0x90 for every note
+- still stuck notes on MidiPlayer
+- Node meters (how to? "meter Node"? "live parameter gui"?)
+- scan plugins in separate process
+
 - right click to add/remove nodes
-- generic way to remove nodes!
 - implement clap log extension
 - QML Repeater doesn't manage delegate lifetimes, we might need a custom recursive ListViewer
 - clap::helpers::EventList m_evIn;
@@ -61,27 +73,32 @@
 - how to end2end test?
 - detach AudioEngine from RtAudio/RtMidi
 - custom plugin slot ui's
-- QML hot reloading
 - don't use Qt bindings on parameter knobs
 - atomic bitset for plugin status
 - atomic bitset for engine status
 - PluginLibrary should have its own map of loaded libraries, or
   PluginLibrary and PluginManager should merge
 - pretty sure we should use a single PluginHost instead of one per plugin
+    ! half done, AudioEngine is a BaseHost, but PluginHost also still is
 - don't use the clap c++ wrappers
-- close button on floating window
-- scan plugins in separate process
 - update Readme, dependencies should be set up automatically
 - update screenshot, floating plugin windows don't have native titlebar anymore
 - no native titlebar on the main window
+- still stuck notes on a synth after turning it back on from bypass
+    maybe isBypassed should be sent as a parameter change?
+- MidiPlayer's way of adding notes to the event list is horrible
+- this midifile library is not good
 
 
 DONE:
+- close button on floating window
+- QML hot reloading
 - MidiPlayer leaves stuck notes when bypassed (move MidiPlayer into ClapWorkbench?)
 - crash when the engine is activated and the user loads a new session and plays it
 - fix: activating the engine for the second time breaks it
 - RECURSIVE CHANNELSTRIPS
 - add channelStrip name
+- generic way to remove nodes!
 - have an arbitrary number of channel strips
 - don't crash when unload() is called and somewhere the plugin is used
 - gain clipping should mute the output, not set it to 0.0 volume

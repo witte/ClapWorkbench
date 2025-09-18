@@ -2,6 +2,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickView>
 #include "AudioEngine.h"
+#include "Utils/RecursiveFileSystemWatcher.h"
 
 
 class App final : public QGuiApplication
@@ -34,6 +35,8 @@ class App final : public QGuiApplication
 
     void openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto);
 
+    void reloadQml();
+
 
   private:
     bool notify(QObject* object, QEvent* event) override;
@@ -43,4 +46,5 @@ class App final : public QGuiApplication
     AudioEngine m_audioEngine;
     QQmlApplicationEngine m_qmlEngine;
     QQuickView m_mainView{&m_qmlEngine, nullptr};
+    RecursiveFileSystemWatcher m_fileSystemWatcher;
 };
