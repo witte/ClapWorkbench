@@ -61,7 +61,7 @@ NodeGui
                 width: parent.parent.buttonWidth
                 height: control.buttonHeight
 
-                roundLeft: !control.node.hasNativeGUI
+                roundLeft: false
                 roundRight: false
 
                 font.pointSize: 23

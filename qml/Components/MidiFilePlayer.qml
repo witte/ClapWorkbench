@@ -13,12 +13,14 @@ MidiFilePlayerGui
 
     Button
     {
-        width: 24
-        height: 24
+        x: 1
+        y: 1
+        width: 23
+        height: 23
 
         visible: control.containsMouse
 
-        // opacity: control.node?.isByPassed? 0.4 : 1
+        opacity: 0.1
         onPressed: openMidiFileFileDialog.open()
     }
 

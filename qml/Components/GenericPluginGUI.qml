@@ -30,16 +30,16 @@ ListView
 
             Text
             {
-                width: rowItemWidth
+                width: rowItemWidth - 3
                 anchors.verticalCenter: parent.verticalCenter
 
                 horizontalAlignment: Text.AlignRight
                 text: model.name
             }
 
-            Slider
+            GenericPluginGUIFader
             {
-                x: rowItemWidth
+                x: 3 + rowItemWidth
                 width: rowItemWidth
                 anchors.verticalCenter: parent.verticalCenter
 

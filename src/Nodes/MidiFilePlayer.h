@@ -59,8 +59,6 @@ class MidiFilePlayer : public Node
 
     QString m_filePath;
 
-    // unsigned int m_bufferSize = 4096;
-
     std::vector<Event> m_events;
     double m_sampleRate = 48000;
     int m_bufferSize = 4800;
@@ -73,15 +71,6 @@ class MidiFilePlayer : public Node
     double m_playHeadPositionInBeats = 0.0;
     unsigned long m_nextEventIndex = 0;
 
-    // smf::MidiFile midifile;
-    // double m_sampleRate = 48000.0;
-    // double m_latestLoopBeginning = 0.0;
-    // double m_tpq = 0.0;
-    // double m_currentTick = 0.0;
-    // double m_fileLengthInSeconds = 0.0;
-    // double m_fileLengthInTicks = 0.0;
-    // uint64_t m_currentSample = 0;
-    // int m_currentEventIndex = 0;
     bool m_lastIsPlaying = false;
     bool m_isStarting = false;
     bool m_shouldStop = false;

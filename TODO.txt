@@ -91,6 +91,7 @@
 
 
 DONE:
+- don't crash when a plugin sends out events that are not midi
 - close button on floating window
 - QML hot reloading
 - MidiPlayer leaves stuck notes when bypassed (move MidiPlayer into ClapWorkbench?)

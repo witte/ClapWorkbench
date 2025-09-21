@@ -334,8 +334,8 @@ void PluginHost::process(const clap_process& process)
     if (!m_plugin || m_blockSize == 0)
         return;
 
-    const auto curStatus = status.load();
-    if (curStatus.status == S::Starting)
+    if (const auto curStatus = status.load();
+        curStatus.status == S::Starting)
     {
         startProcessing();
     }

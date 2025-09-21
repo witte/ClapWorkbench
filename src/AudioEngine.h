@@ -95,7 +95,7 @@ class AudioEngine final : public QObject, public BaseHost
                              void* data);
 
     std::atomic<double> m_bpm = 120.0;
-    int m_sampleRate = 48000;
+    unsigned int m_sampleRate = 48000;
     unsigned int m_bufferSize = 1024;
     std::unique_ptr<RtAudio> m_audio;
     std::unique_ptr<RtMidiIn> m_midiIn;

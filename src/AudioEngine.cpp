@@ -93,6 +93,12 @@ void AudioEngine::activate()
     if (m_outputChannelCount > 2)
         m_outputChannelCount = 2;
 
+    if (outputDeviceInfo.currentSampleRate != m_sampleRate)
+    {
+        m_sampleRate = outputDeviceInfo.currentSampleRate;
+        qWarning() << "current sample rate set to:" << m_sampleRate;
+    }
+
     outParams.firstChannel = 0;
     outParams.nChannels = m_outputChannelCount;
 
@@ -290,7 +296,6 @@ void AudioEngine::setIsPlaying(const bool newIsPlaying)
 }
 
 double AudioEngine::bpm() const { return m_bpm; }
-
 void AudioEngine::setBpm(const double newBpm)
 {
     if (qFuzzyCompare(newBpm, m_bpm))
@@ -420,14 +425,8 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 
     m_process.transport = &transport_event;
 
-    // m_process.in_events = m_evIn.clapInputEvents();
-    // m_process.out_events = m_evOut.clapOutputEvents();
-
-    // m_process.audio_inputs = &m_audioIn;
     m_process.audio_inputs_count = 1;
-    // m_process.audio_outputs = &m_audioOut;
     m_process.audio_outputs_count = 1;
-
 
     engine->m_rootNode->process(engine->m_process);
 
@@ -482,8 +481,6 @@ int AudioEngine::audioCallback(void* outputBuffer, void*, const unsigned int fra
 bool AudioEngine::guiRequestResize(uint32_t, uint32_t) noexcept
 {
     return false;
-    // return Host<clap::helpers::MisbehaviourHandler::Terminate, clap::helpers::CheckingLevel::Maximal>::guiRequestResize(
-    //     width, height);
 }
 void AudioEngine::logLog(clap_log_severity severity, const char* message) const noexcept
 {

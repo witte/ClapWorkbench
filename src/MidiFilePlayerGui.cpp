@@ -85,7 +85,7 @@ QSGNode* MidiFilePlayerGui::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     const QRectF rect(1, 1,
         (width() - 2) * (player->m_playHeadPositionInBeats / player->m_lengthInBeats), height() - 1);
     rectNode->setRect(rect);
-    rectNode->setColor(Qt::blue);
+    rectNode->setColor(Qt::darkBlue);
 
     update();
 

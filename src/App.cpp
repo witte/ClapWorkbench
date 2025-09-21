@@ -169,7 +169,8 @@ void App::openPluginBrowserWindow(Node* node, Node* pluginHostToLoadInto)
         pluginBrowserView->deleteLater();
     });
 
-    connect(this, &QGuiApplication::focusWindowChanged, this, [pluginBrowserView](QWindow* newFocusWindow)
+    connect(this, &QGuiApplication::focusWindowChanged,
+        this, [pluginBrowserView](const QWindow* newFocusWindow)
     {
         if (newFocusWindow == pluginBrowserView)
             return;

@@ -127,7 +127,7 @@ void ChannelStrip::process(const clap_process& process)
             for (uint32_t i = 0; i < lastPluginEventsOut->size(); ++i)
             {
                 const clap_event_header_t* ev = lastPluginEventsOut->get(i);
-                if (!ev)
+                if (!ev || ev->type == CLAP_EVENT_PARAM_VALUE || ev->type == CLAP_EVENT_PARAM_MOD)
                     continue;
 
                 plugin->m_evIn.tryPush(ev);
